@@ -1,9 +1,8 @@
 # PathFolio: Travel Planner
 
-A Flutter mobile app that turns a traveler's destination, dates, interests, pace and budget into a personalized day-by-day travel plan.
+A Flutter app that builds a personalized day-by-day travel plan from the traveler's interests, dates, pace and budget. Plans are made with Gemini (through Firebase AI Logic) and saved to the user's account in Cloud Firestore.
 
-## Description
-PathFolio generates an itinerary with time slots, short descriptions and estimated costs. Users can remove or reorder activities, regenerate a single day, add custom activities and save plans on the device.
+**First version:** plans are available for **Istanbul** only.
 
 ## Group Details
 - Course: CS310 Mobile Application Development
@@ -27,47 +26,64 @@ flutter pub get
 flutter run
 ```
 
-Run it on an Android emulator or an iOS simulator (portrait mode).
+Run it on an Android emulator or an iOS simulator (portrait). It also runs in Chrome: `flutter run -d chrome`.
 
-To run the test and the analyzer:
+## Data source setup (Firebase)
 
-```bash
-flutter analyze
-flutter test
+The app is already connected to our Firebase project (`pathfolio-9ddfa`), so **no extra setup is needed to run it**.
+
+- `lib/firebase_options.dart` holds the Firebase settings for Android and Web. These are public client settings, not secret keys; the data is protected by Firestore security rules.
+- No private API keys or service account files are in this repository.
+
+What we use in Firebase:
+
+| Service | Used for |
+|---|---|
+| Authentication | Email/password login and sign up (also guest and Google login) |
+| Cloud Firestore | Each user's trips: `users/{userId}/trips/{tripId}` |
+| AI Logic (Gemini Developer API) | Making trip plans, regenerating a day, translating a trip |
+
+Firestore security rules (each user can only read and write their own data):
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
 ```
 
-## Step 2.2 – what is implemented
-- **Screens (12):** Welcome, Sign up, Log in, Home (Explore), Preferences, Trip details, Generating, Itinerary, Activity details, Add activity, Saved trips, Account.
-- **Navigation:** named routes (`lib/utils/app_routes.dart`, `onGenerateRoute` in `main.dart`) and a floating pill nav bar (Explore / Trips / Account).
-- **Shared style files:** `lib/utils/app_colors.dart`, `app_text_styles.dart`, `app_spacing.dart`, `app_theme.dart`.
-- **Reusable widgets:** `lib/widgets/` (buttons, text field, chips, segmented selector, cards, nav bar, headers).
-- **Images:** local logo (`assets/images/logo.png`) and network city photos on Home.
-- **Custom font:** Inter (app text) and Poppins (logo wordmark) in `assets/fonts/`.
-- **Model objects in Cards with remove:** `Trip` and `Activity` models; Saved trips and Itinerary show them as `Card`s with a remove button (and Undo).
-- **Form:** Add activity has 5 fields with inline validation errors and a confirmation dialog after a valid submit. Sign up / Log in also validate inline.
-- **Responsive:** scrollable screens, `Expanded`/`Wrap`/`FittedBox`, text ellipsis, and a max content width for large phones.
-- Login and sign up are UI only. Data is placeholder (`lib/data/sample_data.dart`); Firebase comes in Step 3.
+**If you use your own Firebase project instead:** turn on Email/Password (and Anonymous) sign-in, create a Firestore database with the rules above, turn on AI Logic with the Gemini Developer API, then run `flutterfire configure` to replace `lib/firebase_options.dart`.
+
+**Note about Gemini:** the free Gemini tier has a daily limit per model. The app automatically tries backup models, and shows a clear message if all of them are over the limit (the limit resets every day).
+
+## Other data sources (REST APIs, no keys needed)
+- **Open-Meteo**: weather forecast for trip days (`lib/services/weather_service.dart`)
+- **ExchangeRate-API (open access)**: daily currency rates (`lib/data/settings_store.dart`)
+
+Both use the `http` package with status code checks and timeouts.
+
+## Saved on the phone (Shared Preferences)
+Theme (light / dark / system), currency, language, and the last exchange rates.
 
 ## Project structure
 ```
 lib/
-  main.dart                 app + routes
-  utils/                    colors, text styles, spacing, theme, routes, validators
-  models/                   Trip, TripDay, Activity, City
-  data/                     placeholder data + in-memory TripStore
-  widgets/                  reusable widgets
-  screens/
-    auth/                   welcome, sign up, log in
-    main/                   nav shell, home, saved trips, account
-    plan/                   preferences, trip details, generating
-    trip/                   itinerary, activity details, add activity
-assets/
-  images/                   logo.png
-  fonts/                    Inter, Poppins
+  main.dart            app start, Firebase setup, Provider, routes
+  models/              Trip, TripDay, Activity, DayWeather, City, PlanRequest (toMap / fromMap)
+  services/            AuthService, GeminiService, WeatherService, ConnectivityService
+  data/                TripStore (Firestore + Provider), SettingsStore, PlanDraft, fixed content
+  l10n/                English, Turkish and Russian texts
+  screens/             auth, main (Home, Trips, Account), plan, trip
+  widgets/             reusable widgets
+  utils/               colors, text styles, spacing, theme, routes, validators, currency
 ```
 
-## Tech Stack (planned for next steps)
-- Flutter / Dart
-- Firebase (auth + storage) – Step 3
-- Gemini API (via Firebase AI Logic) for itinerary generation
-- Open-Meteo API (optional weather feature)
+## Test
+```bash
+flutter analyze
+flutter test
+```
