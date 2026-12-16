@@ -1,19 +1,36 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../models/activity.dart';
 import '../models/trip.dart';
-import 'sample_data.dart';
 
-/// Keeps the trips in memory while the app runs.
-/// Screens listen to it, so a remove or add updates every screen.
-/// In Step 3 this class will read and write Firebase instead.
+/// Keeps the user's trips in sync with Firestore.
+///
+/// Firestore path: users/{userId}/trips/{tripId}
+/// Each trip is one document with its days and activities inside.
+///
+/// Screens get it with Provider (context.watch / context.read).
+/// Every change is shown on screen right away, then saved to Firestore.
 class TripStore extends ChangeNotifier {
-  TripStore._();
-  static final TripStore instance = TripStore._();
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
+  StreamSubscription<User?>? _authSub;
 
-  final List<Trip> _trips = SampleData.trips();
+  List<Trip> _trips = [];
+  bool _loading = true;
+  String? _uid;
+  String? error;
+
+  TripStore() {
+    // When the user logs in / out, load that user's trips
+    _authSub = FirebaseAuth.instance.authStateChanges().listen(_onUser);
+  }
 
   List<Trip> get trips => List.unmodifiable(_trips);
+  bool get loading => _loading;
 
+  /// The newest trip (shown on Home as "Continue your itinerary").
   Trip? get currentTrip => _trips.isEmpty ? null : _trips.first;
 
   Trip? findTrip(String id) {
@@ -23,40 +40,157 @@ class TripStore extends ChangeNotifier {
     return null;
   }
 
-  void removeTrip(Trip trip) {
-    _trips.remove(trip);
+  CollectionReference<Map<String, dynamic>>? get _col => _uid == null
+      ? null
+      : _db.collection('users').doc(_uid).collection('trips');
+
+  void _onUser(User? user) {
+    _sub?.cancel();
+    _trips = [];
+    _uid = user?.uid;
+    error = null;
+    if (user == null) {
+      _loading = false;
+      notifyListeners();
+      return;
+    }
+    _loading = true;
     notifyListeners();
+    _sub = _col!
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .listen((snap) {
+      _trips = [for (final d in snap.docs) Trip.fromMap(d.id, d.data())];
+      _loading = false;
+      error = null;
+      notifyListeners();
+    }, onError: (Object e) {
+      _loading = false;
+      error = 'Could not load trips: $e';
+      notifyListeners();
+    });
   }
 
-  void insertTrip(int index, Trip trip) {
+  /// New id for a trip, made by Firestore.
+  String newTripId() => _col?.doc().id ?? 't${DateTime.now().millisecondsSinceEpoch}';
+
+  // ---------------- Trips ----------------
+
+  Future<void> addTrip(Trip trip) async {
+    _trips.insert(0, trip);
+    notifyListeners();
+    await _save(trip);
+  }
+
+  Future<void> removeTrip(Trip trip) async {
+    _trips.removeWhere((t) => t.id == trip.id);
+    notifyListeners();
+    await _col?.doc(trip.id).delete();
+  }
+
+  /// Used by "Undo" after removing.
+  Future<void> insertTrip(int index, Trip trip) async {
     _trips.insert(index.clamp(0, _trips.length), trip);
     notifyListeners();
+    await _save(trip);
   }
 
-  void removeActivity(TripDay day, Activity activity) {
-    day.activities.remove(activity);
-    notifyListeners();
+  // ---------------- Activities ----------------
+  // These use ids, so they still work after Firestore sends fresh data.
+
+  TripDay? _day(String tripId, int dayIndex) {
+    final t = findTrip(tripId);
+    if (t == null || dayIndex < 0 || dayIndex >= t.days.length) return null;
+    return t.days[dayIndex];
   }
 
-  void insertActivity(TripDay day, int index, Activity activity) {
+  Future<void> removeActivity(
+      String tripId, int dayIndex, String activityId) async {
+    final day = _day(tripId, dayIndex);
+    if (day == null) return;
+    day.activities.removeWhere((a) => a.id == activityId);
+    await _changed(tripId);
+  }
+
+  Future<void> insertActivity(
+      String tripId, int dayIndex, int index, Activity activity) async {
+    final day = _day(tripId, dayIndex);
+    if (day == null) return;
     day.activities.insert(index.clamp(0, day.activities.length), activity);
-    notifyListeners();
+    await _changed(tripId);
   }
 
-  void addActivity(TripDay day, Activity activity) {
+  Future<void> addActivity(
+      String tripId, int dayIndex, Activity activity) async {
+    final day = _day(tripId, dayIndex);
+    if (day == null) return;
     day.activities.add(activity);
     day.activities.sort((a, b) => a.time.compareTo(b.time));
-    notifyListeners();
+    await _changed(tripId);
   }
 
   /// Moves an activity one step up (-1) or down (+1) in its day.
-  void moveActivity(TripDay day, Activity activity, int direction) {
-    final i = day.activities.indexOf(activity);
+  Future<void> moveActivity(
+      String tripId, int dayIndex, String activityId, int direction) async {
+    final day = _day(tripId, dayIndex);
+    if (day == null) return;
+    final i = day.activities.indexWhere((a) => a.id == activityId);
     final j = i + direction;
     if (i < 0 || j < 0 || j >= day.activities.length) return;
+    final a = day.activities.removeAt(i);
+    day.activities.insert(j, a);
+    await _changed(tripId);
+  }
+
+  /// Replaces all activities of one day (used by "Regenerate day").
+  Future<void> replaceDay(
+      String tripId, int dayIndex, List<Activity> activities) async {
+    final day = _day(tripId, dayIndex);
+    if (day == null) return;
     day.activities
-      ..removeAt(i)
-      ..insert(j, activity);
+      ..clear()
+      ..addAll(activities);
+    await _changed(tripId);
+  }
+
+  /// Saves a translation made by Gemini into the trip (and Firestore),
+  /// so next time the trip opens in that language right away.
+  Future<void> applyTranslation(String tripId, String code, String city,
+      Map<String, Map<String, String>> texts) async {
+    final trip = findTrip(tripId);
+    if (trip == null) return;
+    for (final day in trip.days) {
+      for (var i = 0; i < day.activities.length; i++) {
+        final a = day.activities[i];
+        final tr = texts[a.id];
+        if (tr != null) day.activities[i] = a.withTranslation(code, tr);
+      }
+    }
+    if (city.isNotEmpty) trip.cityI18n[code] = city;
+    await _changed(tripId);
+  }
+
+  // ---------------- Saving ----------------
+
+  Future<void> _changed(String tripId) async {
     notifyListeners();
+    final t = findTrip(tripId);
+    if (t != null) await _save(t);
+  }
+
+  Future<void> _save(Trip trip) async {
+    try {
+      await _col?.doc(trip.id).set(trip.toMap());
+    } catch (e) {
+      error = 'Could not save: $e';
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _authSub?.cancel();
+    super.dispose();
   }
 }

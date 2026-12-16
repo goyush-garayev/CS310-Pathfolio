@@ -1,4 +1,7 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../data/plan_draft.dart';
 import '../../data/trip_store.dart';
 import '../../models/trip.dart';
 import '../../utils/app_colors.dart';
@@ -7,6 +10,9 @@ import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/cards.dart';
+import '../trip/itinerary_screen.dart';
+import '../../widgets/app_toast.dart';
+import '../../l10n/strings.dart';
 import '../../widgets/common.dart';
 
 /// Trips tab: list of saved trips as Cards. Each card can be removed.
@@ -14,54 +20,47 @@ class SavedTripsScreen extends StatelessWidget {
   const SavedTripsScreen({super.key});
 
   void _remove(BuildContext context, Trip trip) {
-    final store = TripStore.instance;
+    final store = context.read<TripStore>();
     final index = store.trips.indexOf(trip);
     store.removeTrip(trip);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('${trip.city} trip removed'),
-          action: SnackBarAction(
-            label: 'Undo',
-            textColor: AppColors.accentSoft,
-            onPressed: () => store.insertTrip(index, trip),
-          ),
-        ),
-      );
+    showToast(t('{city} trip removed', {'city': trip.displayCity}),
+        actionLabel: t('Undo'), onAction: () => store.insertTrip(index, trip));
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = TripStore.instance;
+    // Provider: rebuilds when trips change in Firestore
+    final store = context.watch<TripStore>();
 
     return SafeArea(
       bottom: false,
-      child: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
+      child: Builder(
+        builder: (context) {
           final trips = store.trips;
+          if (store.loading) {
+            return Center(child: CircularProgressIndicator());
+          }
           return ResponsiveBody(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                   AppSpacing.screenH, AppSpacing.sm, AppSpacing.screenH, 110),
               children: [
                 ScreenHeader(
-                  title: 'Saved trips',
+                  title: t('Saved trips'),
                   subtitle: trips.isEmpty
-                      ? 'No trips yet'
-                      : '${trips.length} trips saved on this phone',
+                      ? t('No trips yet')
+                      : t('{n} trips saved to your account', {'n': trips.length}),
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 if (trips.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: AppSpacing.xxxl),
                     child: Column(
                       children: [
                         Icon(Icons.luggage_outlined,
                             size: 48, color: AppColors.textMuted),
                         Gap(AppSpacing.sm),
-                        Text('Plan a trip and it will show up here.',
+                        Text(t('Plan a trip and it will show up here.'),
                             style: AppTextStyles.bodyMuted,
                             textAlign: TextAlign.center),
                       ],
@@ -74,32 +73,45 @@ class SavedTripsScreen extends StatelessWidget {
                     direction: DismissDirection.endToStart,
                     background: Container(
                       alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: AppSpacing.xl),
+                      padding: EdgeInsets.only(right: AppSpacing.xl),
                       decoration: BoxDecoration(
                         color: AppColors.error,
                         borderRadius:
                             BorderRadius.circular(AppSpacing.radiusMd),
                       ),
-                      child: const Icon(Icons.delete_outline,
+                      child: Icon(Icons.delete_outline,
                           color: AppColors.white),
                     ),
                     onDismissed: (_) => _remove(context, trip),
-                    child: TripCard(
-                      trip: trip,
-                      onTap: () => Navigator.pushNamed(
-                          context, AppRoutes.itinerary,
-                          arguments: trip.id),
-                      onRemove: () => _remove(context, trip),
+                    // Tapping the card "grows" it into the trip screen
+                    child: OpenContainer(
+                      transitionDuration: Duration(milliseconds: 450),
+                      closedElevation: 0,
+                      openElevation: 0,
+                      closedColor: Colors.transparent,
+                      openColor: AppColors.background,
+                      middleColor: AppColors.background,
+                      closedShape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd)),
+                      openBuilder: (_, __) => ItineraryScreen(tripId: trip.id),
+                      closedBuilder: (_, open) => TripCard(
+                        trip: trip,
+                        onTap: open,
+                        onRemove: () => _remove(context, trip),
+                      ),
                     ),
                   ),
-                  const Gap(AppSpacing.md),
+                  Gap(AppSpacing.md),
                 ],
-                const Gap(AppSpacing.sm),
+                Gap(AppSpacing.sm),
                 PrimaryButton(
-                  label: 'Plan a new trip',
+                  label: t('Plan a new trip'),
                   icon: Icons.add,
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.preferences),
+                  onPressed: () {
+                    context.read<PlanDraft>().startNew();
+                    Navigator.pushNamed(context, AppRoutes.preferences);
+                  },
                 ),
               ],
             ),

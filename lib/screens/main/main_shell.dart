@@ -22,8 +22,8 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final pages = [
       HomeScreen(onOpenTrips: () => _goTo(1)),
-      const SavedTripsScreen(),
-      const AccountScreen(),
+      SavedTripsScreen(),
+      AccountScreen(),
     ];
 
     return Scaffold(

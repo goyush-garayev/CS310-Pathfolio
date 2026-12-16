@@ -1,4 +1,7 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../data/plan_draft.dart';
 import '../../data/sample_data.dart';
 import '../../data/trip_store.dart';
 import '../../utils/app_colors.dart';
@@ -7,6 +10,10 @@ import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_toast.dart';
+import '../../l10n/strings.dart';
+import 'city_search.dart';
+import '../trip/itinerary_screen.dart';
 
 /// Explore tab: search, current plan, start new plan, city ideas.
 class HomeScreen extends StatelessWidget {
@@ -15,75 +22,60 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = TripStore.instance;
+    // Provider: rebuilds when trips change in Firestore
+    final store = context.watch<TripStore>();
+    final current = store.currentTrip;
+
+    void startPlan([String? destination]) {
+      context.read<PlanDraft>().startNew(destination: destination);
+      Navigator.pushNamed(context, AppRoutes.preferences);
+    }
 
     return SafeArea(
       bottom: false,
-      child: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
-          final current = store.currentTrip;
+      child: Builder(
+        builder: (context) {
           return ResponsiveBody(
             child: ListView(
               // extra bottom space so the floating nav bar doesn't cover content
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                   AppSpacing.screenH, AppSpacing.sm, AppSpacing.screenH, 110),
               children: [
                 // Header
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: FittedBox(
                         alignment: Alignment.centerLeft,
                         fit: BoxFit.scaleDown,
-                        child: Text('Where to?', style: AppTextStyles.display),
+                        child: Text(t('Where to?'), style: AppTextStyles.display),
                       ),
                     ),
-                    const Gap.h(AppSpacing.sm),
+                    Gap.h(AppSpacing.sm),
                     OutlinedButton.icon(
                       onPressed: onOpenTrips,
-                      icon: const Icon(Icons.bookmark_border,
+                      icon: Icon(Icons.bookmark_border,
                           size: 18, color: AppColors.text),
-                      label: Text('${store.trips.length} trips',
+                      label: Text(t('{n} trips', {'n': store.trips.length}),
                           style: AppTextStyles.chip),
                       style: OutlinedButton.styleFrom(
-                        shape: const StadiumBorder(),
-                        side: const BorderSide(color: AppColors.border),
+                        shape: StadiumBorder(),
+                        side: BorderSide(color: AppColors.border),
                       ),
                     ),
                   ],
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 // Search
-                TextField(
-                  style: AppTextStyles.body,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) =>
-                      Navigator.pushNamed(context, AppRoutes.preferences),
-                  decoration: InputDecoration(
-                    hintText: 'Cities, interests, trip ideas...',
-                    prefixIcon: const Icon(Icons.search, color: AppColors.text),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.radiusPill),
-                      borderSide:
-                          const BorderSide(color: AppColors.text, width: 1.2),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.radiusPill),
-                      borderSide:
-                          const BorderSide(color: AppColors.primary, width: 2),
-                    ),
-                  ),
-                ),
-                const Gap(AppSpacing.lg),
+                // Search: shows the available cities when tapped
+                CitySearch(onPick: (city) => startPlan(city.fullName)),
+                Gap(AppSpacing.lg),
                 // Plan card
                 SurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(Icons.near_me_outlined,
                               size: 20, color: AppColors.text),
@@ -91,49 +83,61 @@ class HomeScreen extends StatelessWidget {
                           Text('PathFolio', style: AppTextStyles.sectionTitle),
                         ],
                       ),
-                      const Gap(AppSpacing.md),
+                      Gap(AppSpacing.md),
                       if (current != null) ...[
-                        _PlanRow(
-                          icon: Icons.near_me_outlined,
-                          tileColor: AppColors.accent,
-                          title: '${current.city} · ${current.dateRange}',
-                          subtitle: 'Continue your itinerary',
-                          onTap: () => Navigator.pushNamed(
-                              context, AppRoutes.itinerary,
-                              arguments: current.id),
+                        // Row "grows" into the trip screen when tapped
+                        OpenContainer(
+                          transitionDuration: Duration(milliseconds: 450),
+                          closedElevation: 0,
+                          openElevation: 0,
+                          closedColor: Colors.transparent,
+                          openColor: AppColors.background,
+                          middleColor: AppColors.background,
+                          closedShape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusSm)),
+                          openBuilder: (_, __) =>
+                              ItineraryScreen(tripId: current.id),
+                          closedBuilder: (_, open) => _PlanRow(
+                            icon: Icons.near_me_outlined,
+                            tileColor: AppColors.accent,
+                            title:
+                                '${current.displayCity} · ${tDate(current.dateRange)}',
+                            subtitle: t('Continue your itinerary'),
+                            onTap: open,
+                          ),
                         ),
-                        const Divider(
+                        Divider(
                             height: AppSpacing.xl, color: AppColors.border),
                       ],
                       _PlanRow(
                         icon: Icons.add,
                         tileColor: AppColors.primarySoft,
-                        title: 'Start a new plan',
-                        subtitle: 'Takes under a minute',
-                        onTap: () =>
-                            Navigator.pushNamed(context, AppRoutes.preferences),
+                        title: t('Start a new plan'),
+                        subtitle: t('Takes under a minute'),
+                        onTap: () => startPlan(),
                       ),
                     ],
                   ),
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 // Banner
                 Container(
-                  padding: const EdgeInsets.symmetric(
+                  padding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                   decoration: BoxDecoration(
                     color: AppColors.accentSoft,
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   ),
-                  child: const Text(
-                    'Saved trips work offline on your phone',
+                  child: Text(
+                    t('Saved trips work offline on your phone'),
                     textAlign: TextAlign.center,
                     style: AppTextStyles.sectionTitle,
                   ),
                 ),
-                const Gap(AppSpacing.xl),
+                Gap(AppSpacing.xl),
                 // Section title
-                const Row(
+                Row(
                   children: [
                     IconTile(icon: Icons.place_outlined),
                     Gap.h(AppSpacing.md),
@@ -141,27 +145,34 @@ class HomeScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Start somewhere new',
+                          Text(t('Start somewhere new'),
                               style: AppTextStyles.bodyMuted),
-                          Text('Discover cities', style: AppTextStyles.h2),
+                          Text(t('Discover cities'), style: AppTextStyles.h2),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const Gap(AppSpacing.md),
+                Gap(AppSpacing.md),
                 // City cards (network images), scroll sideways
                 SizedBox(
                   height: 150,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: SampleData.cities.length,
-                    separatorBuilder: (_, __) => const Gap.h(AppSpacing.md),
+                    separatorBuilder: (_, __) => Gap.h(AppSpacing.md),
                     itemBuilder: (context, i) => CityCard(
                       city: SampleData.cities[i],
                       dark: i.isEven,
-                      onTap: () => Navigator.pushNamed(
-                          context, AppRoutes.preferences),
+                      onTap: () {
+                        final city = SampleData.cities[i];
+                        if (city.available) {
+                          startPlan(city.fullName);
+                        } else {
+                          showToast('${t('{city} is coming soon.', {'city': t(city.name)})} '
+                              '${t('For now you can plan trips to Istanbul.')}');
+                        }
+                      },
                     ),
                   ),
                 ),
@@ -196,8 +207,14 @@ class _PlanRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       child: Row(
         children: [
-          IconTile(icon: icon, background: tileColor, size: 52),
-          const Gap.h(AppSpacing.md),
+          IconTile(
+            icon: icon,
+            background: tileColor,
+            size: 52,
+            // dark icon on the bright green tile, in both themes
+            iconColor: tileColor == AppColors.accent ? AppColors.onAccent : null,
+          ),
+          Gap.h(AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,7 +227,7 @@ class _PlanRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          Icon(Icons.chevron_right, color: AppColors.textMuted),
         ],
       ),
     );

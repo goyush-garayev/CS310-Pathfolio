@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../data/trip_store.dart';
 import '../../models/activity.dart';
 import '../../utils/app_colors.dart';
@@ -8,6 +10,8 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pill_chip.dart';
+import '../../widgets/app_toast.dart';
+import '../../l10n/strings.dart';
 import 'trip_args.dart';
 
 /// Details of one activity: cost, description, tip, maps, reorder, remove.
@@ -17,22 +21,24 @@ class ActivityDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = TripStore.instance;
+    // Provider: rebuilds when the trip changes in Firestore
+    final store = context.watch<TripStore>();
 
     return Scaffold(
       body: SafeArea(
-        child: ListenableBuilder(
-          listenable: store,
-          builder: (context, _) {
+        child: Builder(
+          builder: (context) {
             final trip = store.findTrip(args.tripId);
-            final day = trip?.days[args.dayIndex];
+            final day = (trip != null && args.dayIndex < trip.days.length)
+                ? trip.days[args.dayIndex]
+                : null;
             Activity? a;
             for (final x in day?.activities ?? <Activity>[]) {
               if (x.id == args.activityId) a = x;
             }
             if (trip == null || day == null || a == null) {
-              return const Center(
-                  child: Text('Activity not found',
+              return Center(
+                  child: Text(t('Activity not found'),
                       style: AppTextStyles.bodyMuted));
             }
             final activity = a;
@@ -42,12 +48,12 @@ class ActivityDetailsScreen extends StatelessWidget {
               child: ListView(
                 padding: AppSpacing.screenPadding,
                 children: [
-                  const TopNav(),
-                  const Gap(AppSpacing.md),
+                  TopNav(),
+                  Gap(AppSpacing.md),
                   Row(
                     children: [
-                      PillChip(label: activity.category, selected: true),
-                      const Gap.h(AppSpacing.sm),
+                      PillChip(label: activity.displayCategory, selected: true),
+                      Gap.h(AppSpacing.sm),
                       Expanded(
                         child: Text(
                           '${activity.time} · ${activity.durationLabel}',
@@ -57,11 +63,11 @@ class ActivityDetailsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Gap(AppSpacing.md),
-                  Text(activity.name, style: AppTextStyles.h1),
-                  const Gap(AppSpacing.md),
+                  Gap(AppSpacing.md),
+                  Text(activity.displayName, style: AppTextStyles.h1),
+                  Gap(AppSpacing.md),
                   Container(
-                    padding: const EdgeInsets.symmetric(
+                    padding: EdgeInsets.symmetric(
                         horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                     decoration: BoxDecoration(
                       border: Border.all(color: AppColors.border),
@@ -70,61 +76,70 @@ class ActivityDetailsScreen extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        const Expanded(
-                            child: Text('Estimated cost',
+                        Expanded(
+                            child: Text(t('Estimated cost'),
                                 style: AppTextStyles.bodyMuted)),
                         Text(money(activity.cost), style: AppTextStyles.h2),
                       ],
                     ),
                   ),
-                  const Gap(AppSpacing.lg),
+                  Gap(AppSpacing.lg),
                   Text(
-                    activity.description.isEmpty
-                        ? 'No description yet.'
-                        : activity.description,
+                    activity.displayDescription.isEmpty
+                        ? t('No description yet.')
+                        : activity.displayDescription,
                     style: AppTextStyles.body,
                   ),
-                  if (activity.tip.isNotEmpty) ...[
-                    const Gap(AppSpacing.lg),
-                    InfoBox(title: 'Tip', text: activity.tip),
+                  if (activity.displayTip.isNotEmpty) ...[
+                    Gap(AppSpacing.lg),
+                    InfoBox(title: t('Tip'), text: activity.displayTip),
                   ],
-                  const Gap(AppSpacing.lg),
+                  Gap(AppSpacing.lg),
                   PrimaryButton(
-                    label: 'Open in Google Maps',
+                    label: t('Open in Google Maps'),
                     icon: Icons.map_outlined,
-                    onPressed: () =>
-                        ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Maps link will be added in Step 3')),
-                    ),
+                    onPressed: () async {
+                      // Opens Google Maps (app or website) at this place
+                      final query = Uri.encodeComponent(
+                          '${activity.name}, ${trip.city}');
+                      final url = Uri.parse(
+                          'https://www.google.com/maps/search/?api=1&query=$query');
+                      final ok = await launchUrl(url,
+                          mode: LaunchMode.externalApplication);
+                      if (!ok) {
+                        showToast(t('Could not open Google Maps'));
+                      }
+                    },
                   ),
-                  const Gap(AppSpacing.md),
+                  Gap(AppSpacing.md),
                   Row(
                     children: [
                       Expanded(
                         child: SecondaryButton(
-                          label: 'Move up',
+                          label: t('Move up'),
                           icon: Icons.arrow_upward,
                           onPressed: pos > 0
-                              ? () => store.moveActivity(day, activity, -1)
+                              ? () => store.moveActivity(
+                                  trip.id, args.dayIndex, activity.id, -1)
                               : null,
                         ),
                       ),
-                      const Gap.h(AppSpacing.md),
+                      Gap.h(AppSpacing.md),
                       Expanded(
                         child: SecondaryButton(
-                          label: 'Move down',
+                          label: t('Move down'),
                           icon: Icons.arrow_downward,
                           onPressed: pos < day.activities.length - 1
-                              ? () => store.moveActivity(day, activity, 1)
+                              ? () => store.moveActivity(
+                                  trip.id, args.dayIndex, activity.id, 1)
                               : null,
                         ),
                       ),
                     ],
                   ),
-                  const Gap(AppSpacing.md),
+                  Gap(AppSpacing.md),
                   SecondaryButton(
-                    label: 'Remove from day',
+                    label: t('Remove from day'),
                     icon: Icons.delete_outline,
                     foreground: AppColors.error,
                     borderColor: AppColors.error,
@@ -132,16 +147,16 @@ class ActivityDetailsScreen extends StatelessWidget {
                       final yes = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: Text('Remove ${activity.name}?'),
-                          content: const Text(
-                              'It will be removed from this day.'),
+                          title: Text(t('Remove {name}?', {'name': activity.displayName})),
+                          content: Text(
+                              t('It will be removed from this day.')),
                           actions: [
                             TextButton(
                                 onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancel')),
+                                child: Text(t('Cancel'))),
                             TextButton(
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Remove',
+                                child: Text(t('Remove'),
                                     style:
                                         TextStyle(color: AppColors.error))),
                           ],
@@ -149,11 +164,12 @@ class ActivityDetailsScreen extends StatelessWidget {
                       );
                       if (yes == true && context.mounted) {
                         Navigator.pop(context);
-                        store.removeActivity(day, activity);
+                        store.removeActivity(
+                            trip.id, args.dayIndex, activity.id);
                       }
                     },
                   ),
-                  const Gap(AppSpacing.xl),
+                  Gap(AppSpacing.xl),
                 ],
               ),
             );

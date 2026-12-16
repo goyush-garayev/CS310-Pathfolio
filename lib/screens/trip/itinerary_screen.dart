@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../data/settings_store.dart';
+import '../../services/gemini_service.dart';
+import '../../services/weather_service.dart';
 import '../../data/trip_store.dart';
 import '../../models/activity.dart';
 import '../../models/trip.dart';
@@ -11,6 +15,8 @@ import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pill_chip.dart';
 import '../../widgets/pill_nav_bar.dart';
+import '../../widgets/app_toast.dart';
+import '../../l10n/strings.dart';
 import 'trip_args.dart';
 
 /// Day-by-day plan of a trip. Activities are Cards and can be removed.
@@ -24,25 +30,74 @@ class ItineraryScreen extends StatefulWidget {
 
 class _ItineraryScreenState extends State<ItineraryScreen> {
   int _day = 0;
-  final _store = TripStore.instance;
+  bool _regenerating = false;
+  String? _translatingTo; // language code being translated right now
+  final Set<String> _failed = {}; // don't retry forever after an error
 
-  Trip? get _trip => widget.tripId == null
-      ? _store.currentTrip
-      : _store.findTrip(widget.tripId!);
+  /// If the trip isn't in the app language yet, Gemini translates it once.
+  /// The result is saved in Firestore, so it is only done one time.
+  Future<void> _translateIfNeeded(Trip trip) async {
+    final code = L10n.code;
+    if (_translatingTo != null || _failed.contains('${trip.id}-$code')) return;
+    if (!trip.needsTranslation(code)) return;
+    setState(() => _translatingTo = code);
+    final store = context.read<TripStore>();
+    try {
+      final result =
+          await context.read<GeminiService>().translateTrip(trip, code);
+      await store.applyTranslation(
+          trip.id, code, result.city, result.activities);
+    } catch (_) {
+      _failed.add('${trip.id}-$code');
+      showToast(t('Could not translate this trip. Showing the original text.'));
+    }
+    if (mounted) setState(() => _translatingTo = null);
+  }
 
-  void _removeActivity(TripDay day, Activity a) {
-    final index = day.activities.indexOf(a);
-    _store.removeActivity(day, a);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('${a.name} removed'),
-        action: SnackBarAction(
-          label: 'Undo',
-          textColor: AppColors.accentSoft,
-          onPressed: () => _store.insertActivity(day, index, a),
-        ),
-      ));
+  TripStore get _store => context.read<TripStore>();
+
+  void _removeActivity(Trip trip, int dayIndex, Activity a) {
+    final index =
+        trip.days[dayIndex].activities.indexWhere((x) => x.id == a.id);
+    final store = _store; // keep it, the Undo button may be pressed later
+    store.removeActivity(trip.id, dayIndex, a.id);
+    showToast(t('{name} removed', {'name': a.displayName}),
+        actionLabel: t('Undo'),
+        onAction: () => store.insertActivity(trip.id, dayIndex, index, a));
+  }
+
+  /// Asks Gemini for a new plan for this day.
+  Future<void> _regenerateDay(Trip trip, int dayIndex) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Regenerate Day {n}?', {'n': dayIndex + 1})),
+        content: Text(
+            t('All activities of this day will be replaced with new ones.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('Regenerate'))),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+
+    final store = _store;
+    setState(() => _regenerating = true);
+    try {
+      final acts =
+          await context.read<GeminiService>().regenerateDay(trip, dayIndex,
+              language: context.read<SettingsStore>().language);
+      await store.replaceDay(trip.id, dayIndex, acts);
+      showToast(t('Day {n} has a new plan', {'n': dayIndex + 1}));
+    } catch (e) {
+      showToast(e.toString().replaceFirst('Exception: ', ''));
+    }
+    if (mounted) setState(() => _regenerating = false);
   }
 
   void _onNavTap(int i) {
@@ -56,25 +111,56 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       extendBody: true,
       body: SafeArea(
         bottom: false,
-        child: ListenableBuilder(
-          listenable: _store,
-          builder: (context, _) {
-            final trip = _trip;
+        child: Builder(
+          builder: (context) {
+            // Provider: rebuilds when this trip changes in Firestore
+            final store = context.watch<TripStore>();
+            final trip = widget.tripId == null
+                ? store.currentTrip
+                : store.findTrip(widget.tripId!);
+            // Still loading trips from Firestore
+            if (trip == null && store.loading) {
+              return Center(child: CircularProgressIndicator());
+            }
+            // Loading failed
+            if (trip == null && store.error != null) {
+              return Center(
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.cloud_off_outlined,
+                          size: 48, color: AppColors.error),
+                      Gap(AppSpacing.md),
+                      Text(t('Could not load this trip.'),
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodyMuted),
+                    ],
+                  ),
+                ),
+              );
+            }
             if (trip == null || trip.days.isEmpty) {
-              return const Center(
-                child: Text('This trip was removed.',
+              return Center(
+                child: Text(t('This trip was removed.'),
                     style: AppTextStyles.bodyMuted),
               );
             }
             final dayIndex = _day.clamp(0, trip.days.length - 1);
+            // Start translating after this frame (not during build)
+            if (trip.needsTranslation(L10n.code) && _translatingTo == null) {
+              WidgetsBinding.instance
+                  .addPostFrameCallback((_) => _translateIfNeeded(trip));
+            }
             final day = trip.days[dayIndex];
 
             return ResponsiveBody(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.screenH,
+                padding: EdgeInsets.fromLTRB(AppSpacing.screenH,
                     AppSpacing.sm, AppSpacing.screenH, 110),
                 children: [
-                  if (Navigator.canPop(context)) const TopNav(),
+                  if (Navigator.canPop(context)) TopNav(),
                   // Header
                   Row(
                     children: [
@@ -82,33 +168,38 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(trip.city,
+                            Text(trip.displayCity,
                                 style: AppTextStyles.h1,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis),
                             Text(
-                              '${trip.dateRange} · ${trip.dayCount} days · ${trip.pace} pace',
+                              '${tDate(trip.dateRange)} · ${t('{n} days', {'n': trip.dayCount})} · ${t('{pace} pace', {'pace': t(trip.pace)})}',
                               style: AppTextStyles.bodyMuted,
                             ),
                           ],
                         ),
                       ),
-                      const PillChip(label: 'Saved', selected: true),
+                      PillChip(label: t('Saved'), selected: true),
                     ],
                   ),
-                  const Gap(AppSpacing.md),
+                  Gap(AppSpacing.md),
                   // Weather strip
-                  if (trip.weather.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        for (var i = 0; i < trip.weather.length; i++) ...[
-                          if (i > 0) const Gap.h(AppSpacing.sm),
-                          Expanded(child: _WeatherBox(w: trip.weather[i])),
+                  _WeatherStrip(key: ValueKey(trip.id), trip: trip),
+                  if (_translatingTo != null)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          Gap.h(AppSpacing.sm),
+                          Text(t('Translating this trip...'),
+                              style: AppTextStyles.bodyMuted),
                         ],
-                      ],
+                      ),
                     ),
-                    const Gap(AppSpacing.md),
-                  ],
                   // Day tabs
                   Wrap(
                     spacing: AppSpacing.sm,
@@ -116,37 +207,38 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     children: [
                       for (var i = 0; i < trip.days.length; i++)
                         PillChip(
-                          label: 'Day ${i + 1}',
+                          label: t('Day {n}', {'n': i + 1}),
                           selected: i == dayIndex,
                           onTap: () => setState(() => _day = i),
                         ),
                     ],
                   ),
-                  const Gap(AppSpacing.lg),
+                  Gap(AppSpacing.lg),
                   Row(
                     children: [
                       Expanded(
-                        child: Text('Day ${dayIndex + 1} · ${day.label}',
+                        child: Text('${t('Day {n}', {'n': dayIndex + 1})} · ${tDate(day.label)}',
                             style: AppTextStyles.h3,
                             overflow: TextOverflow.ellipsis),
                       ),
-                      GestureDetector(
-                        onTap: () =>
-                            ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text(
-                                  'Regenerate will use the Gemini API in Step 3')),
-                        ),
-                        child: const Text('Regenerate day',
-                            style: AppTextStyles.link),
-                      ),
+                      _regenerating
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2))
+                          : GestureDetector(
+                              onTap: () => _regenerateDay(trip, dayIndex),
+                              child: Text(t('Regenerate day'),
+                                  style: AppTextStyles.link),
+                            ),
                     ],
                   ),
-                  const Gap(AppSpacing.md),
+                  Gap(AppSpacing.md),
                   if (day.activities.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                      child: Text('No activities for this day yet.',
+                      child: Text(t('No activities for this day yet.'),
                           textAlign: TextAlign.center,
                           style: AppTextStyles.bodyMuted),
                     ),
@@ -163,13 +255,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                             dayIndex: dayIndex,
                             activityId: a.id),
                       ),
-                      onRemove: () => _removeActivity(day, a),
+                      onRemove: () => _removeActivity(trip, dayIndex, a),
                     ),
-                    const Gap(AppSpacing.md),
+                    Gap(AppSpacing.md),
                   ],
                   // Totals
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    padding: EdgeInsets.all(AppSpacing.lg),
                     decoration: BoxDecoration(
                       color: AppColors.primarySoft,
                       borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
@@ -178,12 +270,12 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                       children: [
                         Expanded(
                           child: _Total(
-                              label: 'Day ${dayIndex + 1} total',
+                              label: t('Day {n} total', {'n': dayIndex + 1}),
                               value: money(day.total)),
                         ),
                         Expanded(
                           child: _Total(
-                            label: 'Trip total (estimate)',
+                            label: t('Trip total (estimate)'),
                             value: money(trip.totalCost),
                             end: true,
                           ),
@@ -191,9 +283,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                       ],
                     ),
                   ),
-                  const Gap(AppSpacing.md),
+                  Gap(AppSpacing.md),
                   SecondaryButton(
-                    label: 'Add activity',
+                    label: t('Add activity'),
                     icon: Icons.add,
                     onPressed: () => Navigator.pushNamed(
                       context,
@@ -213,6 +305,51 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   }
 }
 
+/// Row of weather boxes. Uses saved weather, or loads the real forecast.
+class _WeatherStrip extends StatefulWidget {
+  final Trip trip;
+  const _WeatherStrip({super.key, required this.trip});
+
+  @override
+  State<_WeatherStrip> createState() => _WeatherStripState();
+}
+
+class _WeatherStripState extends State<_WeatherStrip> {
+  late final Future<List<DayWeather>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.trip.weather.isNotEmpty
+        ? Future.value(widget.trip.weather)
+        : context.read<WeatherService>().forTrip(widget.trip);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<DayWeather>>(
+      future: _future,
+      builder: (context, snap) {
+        final list = snap.data ?? <DayWeather>[];
+        if (list.isEmpty) return SizedBox.shrink();
+        return Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.md),
+          child: SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: list.length,
+              separatorBuilder: (_, __) => Gap.h(AppSpacing.sm),
+              itemBuilder: (_, i) =>
+                  SizedBox(width: 96, child: _WeatherBox(w: list[i])),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _WeatherBox extends StatelessWidget {
   final DayWeather w;
   const _WeatherBox({required this.w});
@@ -220,21 +357,26 @@ class _WeatherBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: EdgeInsets.symmetric(
+          vertical: AppSpacing.sm, horizontal: AppSpacing.xs),
       decoration: BoxDecoration(
         border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          children: [
-            Text(w.day, style: AppTextStyles.small),
-            Text('${w.tempC}°', style: AppTextStyles.h3),
-            Text(w.condition,
-                style: AppTextStyles.small.copyWith(fontSize: 11)),
-          ],
-        ),
+      // No shrinking: long words (e.g. Russian) wrap to a 2nd line instead
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(t(w.day), style: AppTextStyles.small),
+          Text('${w.tempC}°', style: AppTextStyles.h3),
+          Text(
+            t(w.condition),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.small.copyWith(fontSize: 11.5, height: 1.15),
+          ),
+        ],
       ),
     );
   }

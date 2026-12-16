@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../data/sample_data.dart';
 import '../../data/trip_store.dart';
 import '../../models/activity.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
+import '../../utils/currency.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pill_chip.dart';
+import '../../widgets/app_toast.dart';
+import '../../l10n/strings.dart';
 import 'trip_args.dart';
 
 /// FORM: add a new activity to a day.
@@ -54,39 +58,41 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
       category: _category,
       time: _time.text.trim(),
       durationHours: double.parse(_duration.text.trim()),
-      cost: double.parse(_cost.text.trim()),
+      // typed in the chosen currency, saved in USD
+      cost: Currency.toUsd(double.parse(_cost.text.trim())),
+      lang: L10n.code, // the user typed it in the app language
       description: _place.text.trim().isEmpty
           ? ''
-          : 'Location: ${_place.text.trim()}',
+          : t('Location: {place}', {'place': _place.text.trim()}),
     );
 
     // Confirmation dialog after valid submission
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add this activity?', style: AppTextStyles.h2),
+        title: Text(t('Add this activity?'), style: AppTextStyles.h2),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _summary('Name', activity.name),
-            _summary('Category', activity.category),
-            _summary('Time', activity.time),
-            _summary('Duration', activity.durationLabel),
-            _summary('Cost', money(activity.cost)),
+            _summary(t('Name'), activity.name),
+            _summary(t('Category'), t(activity.category)),
+            _summary(t('Time'), activity.time),
+            _summary(t('Duration'), activity.durationLabel),
+            _summary(t('Cost'), money(activity.cost)),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Edit'),
+            child: Text(t('Edit')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Add'),
+            child: Text(t('Add')),
           ),
         ],
       ),
@@ -94,18 +100,18 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    final trip = TripStore.instance.findTrip(widget.args.tripId);
-    if (trip != null && widget.args.dayIndex < trip.days.length) {
-      TripStore.instance.addActivity(trip.days[widget.args.dayIndex], activity);
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${activity.name} added to Day ${widget.args.dayIndex + 1}')),
-    );
+    // Saves to Firestore through the TripStore (Provider)
+    await context
+        .read<TripStore>()
+        .addActivity(widget.args.tripId, widget.args.dayIndex, activity);
+    if (!mounted) return;
+    showToast(t('{name} added to Day {n}',
+        {'name': activity.name, 'n': widget.args.dayIndex + 1}));
     Navigator.pop(context);
   }
 
   Widget _summary(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
+        padding: EdgeInsets.symmetric(vertical: 2),
         child: Text.rich(TextSpan(children: [
           TextSpan(text: '$k: ', style: AppTextStyles.bodyMuted),
           TextSpan(text: v, style: AppTextStyles.sectionTitle),
@@ -123,34 +129,34 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
             child: ListView(
               padding: AppSpacing.screenPadding,
               children: [
-                const TopNav(),
-                const Gap(AppSpacing.md),
+                TopNav(),
+                Gap(AppSpacing.md),
                 ScreenHeader(
-                  title: 'Add activity',
-                  subtitle: 'Day ${widget.args.dayIndex + 1} of your trip',
+                  title: t('Add activity'),
+                  subtitle: t('Day {n} of your trip', {'n': widget.args.dayIndex + 1}),
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 AppTextField(
-                  label: 'Activity name',
-                  hint: 'e.g. Basilica Cistern',
+                  label: t('Activity name'),
+                  hint: t('e.g. Basilica Cistern'),
                   controller: _name,
                   validator: Validators.name,
                   textInputAction: TextInputAction.next,
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 AppTextField(
-                  label: 'Place / address (optional)',
-                  hint: 'e.g. Sultanahmet, Fatih',
+                  label: t('Place / address (optional)'),
+                  hint: t('e.g. Sultanahmet, Fatih'),
                   controller: _place,
                   textInputAction: TextInputAction.next,
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: AppTextField(
-                        label: 'Start time',
+                        label: t('Start time'),
                         hint: '14:30',
                         controller: _time,
                         validator: Validators.time,
@@ -158,44 +164,44 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
                         textInputAction: TextInputAction.next,
                       ),
                     ),
-                    const Gap.h(AppSpacing.md),
+                    Gap.h(AppSpacing.md),
                     Expanded(
                       child: AppTextField(
-                        label: 'Cost (USD)',
+                        label: '${t('Cost')} (${Currency.code})',
                         hint: '20',
                         controller: _cost,
                         validator: Validators.cost,
-                        keyboardType: const TextInputType.numberWithOptions(
+                        keyboardType: TextInputType.numberWithOptions(
                             decimal: true),
                         textInputAction: TextInputAction.next,
                       ),
                     ),
                   ],
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 AppTextField(
-                  label: 'Duration (hours)',
+                  label: t('Duration (hours)'),
                   hint: '1.5',
                   controller: _duration,
                   validator: Validators.duration,
                   keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                      TextInputType.numberWithOptions(decimal: true),
                 ),
-                const Gap(AppSpacing.lg),
+                Gap(AppSpacing.lg),
                 ChipGroup(
-                  title: 'Category',
+                  title: t('Category'),
                   options: SampleData.activityCategories,
                   selected: {_category},
                   onToggle: (c) => setState(() => _category = c),
                 ),
-                const Gap(AppSpacing.xl),
+                Gap(AppSpacing.xl),
               ],
             ),
           ),
         ),
       ),
       bottomNavigationBar: BottomActionBar(
-        child: PrimaryButton(label: 'Save activity', onPressed: _submit),
+        child: PrimaryButton(label: t('Save activity'), onPressed: _submit),
       ),
     );
   }
