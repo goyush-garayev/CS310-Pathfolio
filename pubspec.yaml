@@ -4,12 +4,31 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: '>=3.6.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  # Date picker and system texts in Turkish / Russian
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
+  # Firebase (Step 3)
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
+  firebase_ai: ^5.1.0
+  # State management
+  provider: ^6.1.2
+  # Weather (Open-Meteo) and opening Google Maps
+  http: ^1.2.2
+  url_launcher: ^6.3.1
+  # Saves settings (currency, language, theme) on the phone
+  shared_preferences: ^2.3.3
+  # Online / offline banner
+  connectivity_plus: ^7.3.1
+  # Smooth screen transitions (card grows into the trip screen)
+  animations: ^2.2.0
 
 dev_dependencies:
   flutter_test:
