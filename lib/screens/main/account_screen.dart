@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../data/settings_store.dart';
+import '../../services/auth_service.dart';
+import '../../utils/currency.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_routes.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/common.dart';
+import '../../l10n/strings.dart';
 import '../../widgets/segmented_selector.dart';
 
 /// Account tab: profile, currency, language, theme, log out.
@@ -17,143 +23,179 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  String _currency = 'USD';
-  String _language = 'English';
-  String _theme = 'Light';
 
-  static const _currencies = ['USD', 'EUR', 'TRY', 'AZN'];
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
+  String _date(DateTime d) =>
+      '${d.day} ${t(_months[d.month - 1])}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  /// Text for the "About costs" box.
+  String _costsText(String currency) {
+    final updated = Currency.updatedAt;
+    var text = t('All prices are estimates. ');
+    if (updated == null) {
+      text += t('Exchange rates are approximate (no internet yet).');
+    } else {
+      text += t('Exchange rates update once a day. Last update: {date}.',
+          {'date': _date(updated)});
+    }
+    if (currency != 'USD') {
+      text += '\n${Currency.rateText(currency)}';
+    }
+    return text;
+  }
 
   Future<void> _confirmLogOut() async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Log out?', style: AppTextStyles.h2),
-        content: const Text('You can log in again any time.',
+        title: Text(t('Log out?'), style: AppTextStyles.h2),
+        content: Text(
+            context.read<AuthService>().isGuest
+                ? t('You are a guest. Your trips will be lost. Sign up first to keep them.')
+                : t('You can log in again any time.'),
             style: AppTextStyles.body),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(t('Cancel'))),
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Log out',
+              child: Text(t('Log out'),
                   style: TextStyle(color: AppColors.error))),
         ],
       ),
     );
-    if (yes == true && mounted) {
-      Navigator.pushNamedAndRemoveUntil(
-          context, AppRoutes.welcome, (_) => false);
-    }
+    if (yes != true || !mounted) return;
+    await context.read<AuthService>().logOut();
+    if (!mounted) return;
+    // Back to the Log in screen. All other screens are removed, so the
+    // user can't go back to protected screens.
+    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.logIn, (_) => false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthService>();
+    final settings = context.watch<SettingsStore>();
+
     return SafeArea(
       bottom: false,
       child: ResponsiveBody(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
               AppSpacing.screenH, AppSpacing.sm, AppSpacing.screenH, 110),
           children: [
-            const ScreenHeader(title: 'Account'),
-            const Gap(AppSpacing.lg),
+            ScreenHeader(title: t('Account')),
+            Gap(AppSpacing.lg),
             // Profile card
             SurfaceCard(
               child: Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 28,
                     backgroundColor: AppColors.primary,
-                    child: Text('GG',
+                    child: Text(auth.initials,
                         style: TextStyle(
                             fontFamily: AppTextStyles.fontFamily,
-                            color: AppColors.accentSoft,
+                            color: AppColors.logoLime,
                             fontWeight: FontWeight.w700,
                             fontSize: 18)),
                   ),
-                  const Gap.h(AppSpacing.md),
-                  const Expanded(
+                  Gap.h(AppSpacing.md),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Guest traveler',
+                        Text(auth.displayName,
                             style: AppTextStyles.h3,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
-                        Text('guest@pathfolio.app',
+                        Text(auth.email,
                             style: AppTextStyles.bodyMuted,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
                       ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Profile editing comes in Step 3')),
+                  if (auth.isGuest)
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pushNamed(context, AppRoutes.signUp),
+                      child: Text(t('Sign up'), style: AppTextStyles.link),
                     ),
-                    child: const Text('Edit', style: AppTextStyles.link),
-                  ),
                 ],
               ),
             ),
-            const Gap(AppSpacing.xl),
+            Gap(AppSpacing.xl),
             // Currency
-            const Text('Currency', style: AppTextStyles.label),
-            const Gap(AppSpacing.sm - 2),
+            Text(t('Currency'), style: AppTextStyles.label),
+            Gap(AppSpacing.sm - 2),
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
               children: [
-                for (final c in _currencies)
+                for (final c in Currency.codes)
                   ChoiceChip(
-                    label: Text(c),
-                    selected: _currency == c,
+                    label: Text(Currency.label(c)),
+                    selected: settings.currency == c,
                     showCheckmark: false,
                     selectedColor: AppColors.primarySoft,
                     backgroundColor: AppColors.surface,
                     labelStyle: AppTextStyles.chip,
                     shape: StadiumBorder(
                       side: BorderSide(
-                          color: _currency == c
+                          color: settings.currency == c
                               ? AppColors.text
                               : AppColors.border),
                     ),
-                    onSelected: (_) => setState(() => _currency = c),
+                    onSelected: (_) => settings.setCurrency(c),
                   ),
               ],
             ),
-            const Gap(AppSpacing.lg),
+            Gap(AppSpacing.lg),
             SegmentedSelector(
-              label: 'Language',
-              options: const ['English', 'Türkçe', 'Azərbaycan'],
-              value: _language,
-              onChanged: (v) => setState(() => _language = v),
+              label: t('Language'),
+              options: SettingsStore.languages,
+              value: settings.language,
+              onChanged: settings.setLanguage,
             ),
-            const Gap(AppSpacing.lg),
+            Gap(AppSpacing.lg),
             SegmentedSelector(
-              label: 'Theme',
-              options: const ['Light', 'Dark', 'System'],
-              value: _theme,
-              onChanged: (v) => setState(() => _theme = v),
+              label: t('Theme'),
+              options: ['Light', 'Dark', 'System'],
+              value: settings.theme,
+              onChanged: settings.setTheme,
             ),
-            const Gap(AppSpacing.xl),
-            const InfoBox(
-              title: 'About costs',
-              text:
-                  'All prices are estimates. Currency conversion uses fixed exchange rates stored in the app.',
+            Gap(AppSpacing.xl),
+            InfoBox(
+              title: t('About costs'),
+              text: _costsText(settings.currency),
             ),
-            const Gap(AppSpacing.xl),
+            // Attribution (required by the free rates service)
+            Padding(
+              padding: EdgeInsets.only(top: AppSpacing.xs),
+              child: GestureDetector(
+                onTap: () => launchUrl(
+                    Uri.parse('https://www.exchangerate-api.com'),
+                    mode: LaunchMode.externalApplication),
+                child: Text(t('Rates by ExchangeRate-API'),
+                    style: AppTextStyles.small
+                        .copyWith(decoration: TextDecoration.underline)),
+              ),
+            ),
+            Gap(AppSpacing.xl),
             SecondaryButton(
-              label: 'Log out',
+              label: auth.isGuest ? t('Leave guest mode') : t('Log out'),
               icon: Icons.logout,
               foreground: AppColors.error,
               borderColor: AppColors.error,
               onPressed: _confirmLogOut,
             ),
-            const Gap(AppSpacing.lg),
-            const Center(
+            Gap(AppSpacing.lg),
+            Center(
               child: Text('PathFolio v1.0 · CS310 Group 16',
                   style: AppTextStyles.small),
             ),

@@ -8,7 +8,7 @@ class AppTextStyles {
   static const String fontFamily = 'Inter';
   static const String brandFont = 'Poppins';
 
-  static const TextStyle display = TextStyle(
+  static TextStyle get display => TextStyle(
     fontFamily: fontFamily,
     fontSize: 36,
     fontWeight: FontWeight.w700,
@@ -16,7 +16,7 @@ class AppTextStyles {
     height: 1.15,
   );
 
-  static const TextStyle h1 = TextStyle(
+  static TextStyle get h1 => TextStyle(
     fontFamily: fontFamily,
     fontSize: 28,
     fontWeight: FontWeight.w700,
@@ -24,21 +24,21 @@ class AppTextStyles {
     height: 1.2,
   );
 
-  static const TextStyle h2 = TextStyle(
+  static TextStyle get h2 => TextStyle(
     fontFamily: fontFamily,
     fontSize: 22,
     fontWeight: FontWeight.w700,
     color: AppColors.text,
   );
 
-  static const TextStyle h3 = TextStyle(
+  static TextStyle get h3 => TextStyle(
     fontFamily: fontFamily,
     fontSize: 17,
     fontWeight: FontWeight.w600,
     color: AppColors.text,
   );
 
-  static const TextStyle body = TextStyle(
+  static TextStyle get body => TextStyle(
     fontFamily: fontFamily,
     fontSize: 15,
     fontWeight: FontWeight.w400,
@@ -46,7 +46,7 @@ class AppTextStyles {
     height: 1.4,
   );
 
-  static const TextStyle bodyMuted = TextStyle(
+  static TextStyle get bodyMuted => TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
@@ -54,55 +54,55 @@ class AppTextStyles {
     height: 1.35,
   );
 
-  static const TextStyle label = TextStyle(
+  static TextStyle get label => TextStyle(
     fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w500,
     color: AppColors.textMuted,
   );
 
-  static const TextStyle sectionTitle = TextStyle(
+  static TextStyle get sectionTitle => TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     color: AppColors.text,
   );
 
-  static const TextStyle button = TextStyle(
+  static TextStyle get button => TextStyle(
     fontFamily: fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w600,
   );
 
-  static const TextStyle chip = TextStyle(
+  static TextStyle get chip => TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
     color: AppColors.text,
   );
 
-  static const TextStyle small = TextStyle(
+  static TextStyle get small => TextStyle(
     fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w500,
     color: AppColors.textMuted,
   );
 
-  static const TextStyle price = TextStyle(
+  static TextStyle get price => TextStyle(
     fontFamily: fontFamily,
     fontSize: 17,
     fontWeight: FontWeight.w700,
     color: AppColors.text,
   );
 
-  static const TextStyle link = TextStyle(
+  static TextStyle get link => TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
-    color: AppColors.primary,
+    color: AppColors.isDark ? AppColors.logoLime : AppColors.primary,
   );
 
-  static const TextStyle brand = TextStyle(
+  static TextStyle get brand => TextStyle(
     fontFamily: brandFont,
     fontSize: 28,
     fontWeight: FontWeight.w500,
