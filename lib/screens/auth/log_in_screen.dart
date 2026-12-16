@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../services/auth_service.dart';
 import '../../utils/app_routes.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
@@ -6,6 +8,8 @@ import '../../utils/validators.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_toast.dart';
+import '../../l10n/strings.dart';
 import 'social_buttons.dart';
 
 /// Log in form. UI only in Step 2.
@@ -21,6 +25,7 @@ class _LogInScreenState extends State<LogInScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _hidePassword = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -29,9 +34,28 @@ class _LogInScreenState extends State<LogInScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.main, (_) => false);
+    setState(() => _loading = true);
+    final error =
+        await context.read<AuthService>().logIn(_email.text, _password.text);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (error != null) {
+      showToast(error);
+      return;
+    }
+    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.welcome, (_) => false);
+  }
+
+  Future<void> _forgotPassword() async {
+    if (Validators.email(_email.text) != null) {
+      showToast(t('Write your email above first, then tap again.'));
+      return;
+    }
+    final error =
+        await context.read<AuthService>().resetPassword(_email.text);
+    showToast(error ?? t('Reset link sent to {email}', {'email': _email.text.trim()}));
   }
 
   @override
@@ -46,24 +70,24 @@ class _LogInScreenState extends State<LogInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const TopNav(),
-                  const Gap(AppSpacing.md),
-                  const ScreenHeader(
-                    title: 'Welcome back',
-                    subtitle: 'Log in to see your saved trips.',
+                  TopNav(),
+                  Gap(AppSpacing.md),
+                  ScreenHeader(
+                    title: t('Welcome back'),
+                    subtitle: t('Log in to see your saved trips.'),
                   ),
-                  const Gap(AppSpacing.xl),
+                  Gap(AppSpacing.xl),
                   AppTextField(
-                    label: 'Email',
+                    label: t('Email'),
                     hint: 'name@sabanciuniv.edu',
                     controller: _email,
                     validator: Validators.email,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                   ),
-                  const Gap(AppSpacing.lg),
+                  Gap(AppSpacing.lg),
                   AppTextField(
-                    label: 'Password',
+                    label: t('Password'),
                     controller: _password,
                     validator: Validators.password,
                     obscureText: _hidePassword,
@@ -78,39 +102,37 @@ class _LogInScreenState extends State<LogInScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () =>
-                          ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content:
-                                Text('Password reset will be added in Step 3')),
-                      ),
-                      child: const Text('Forgot password?',
+                      onPressed: _forgotPassword,
+                      child: Text(t('Forgot password?'),
                           style: AppTextStyles.link),
                     ),
                   ),
-                  const Gap(AppSpacing.sm),
-                  PrimaryButton(label: 'Log in', onPressed: _submit),
-                  const Gap(AppSpacing.lg),
-                  const OrDivider(),
-                  const Gap(AppSpacing.lg),
-                  const SocialButtons(),
-                  const Gap(AppSpacing.xl),
+                  Gap(AppSpacing.sm),
+                  PrimaryButton(
+                    label: _loading ? t('Logging in...') : t('Log in'),
+                    onPressed: _loading ? null : _submit,
+                  ),
+                  Gap(AppSpacing.lg),
+                  OrDivider(),
+                  Gap(AppSpacing.lg),
+                  SocialButtons(),
+                  Gap(AppSpacing.xl),
                   Center(
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text('New to PathFolio? ',
+                        Text(t('New to PathFolio? '),
                             style: AppTextStyles.bodyMuted),
                         GestureDetector(
                           onTap: () => Navigator.pushReplacementNamed(
                               context, AppRoutes.signUp),
-                          child: const Text('Sign up',
+                          child: Text(t('Sign up'),
                               style: AppTextStyles.link),
                         ),
                       ],
                     ),
                   ),
-                  const Gap(AppSpacing.lg),
+                  Gap(AppSpacing.lg),
                 ],
               ),
             ),
