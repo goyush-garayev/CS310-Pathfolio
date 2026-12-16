@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
+import '../l10n/strings.dart';
 import '../utils/app_text_styles.dart';
 
 /// "‹ Back" link with an optional "Step 1 of 2" on the right.
@@ -12,23 +13,26 @@ class TopNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canGoBack = onBack != null || Navigator.of(context).canPop();
     return Row(
       children: [
+        if (!canGoBack) SizedBox(height: 30),
+        if (canGoBack)
         InkWell(
           onTap: onBack ?? () => Navigator.of(context).maybePop(),
           borderRadius: BorderRadius.circular(8),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.chevron_left, size: 20, color: AppColors.text),
-                Text('Back', style: AppTextStyles.body),
+                Text(t('Back'), style: AppTextStyles.body),
               ],
             ),
           ),
         ),
-        const Spacer(),
+        Spacer(),
         if (step != null) Text(step!, style: AppTextStyles.label),
       ],
     );
@@ -49,7 +53,7 @@ class ScreenHeader extends StatelessWidget {
       children: [
         Text(title, style: AppTextStyles.h1),
         if (subtitle != null) ...[
-          const Gap(AppSpacing.xs),
+          Gap(AppSpacing.xs),
           Text(subtitle!, style: AppTextStyles.bodyMuted),
         ],
       ],
@@ -61,29 +65,29 @@ class ScreenHeader extends StatelessWidget {
 class InfoBox extends StatelessWidget {
   final String title;
   final String text;
-  final Color color;
+  final Color? color; // default: light lime
 
   const InfoBox({
     super.key,
     required this.title,
     required this.text,
-    this.color = AppColors.primarySoft,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? AppColors.primarySoft,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: AppTextStyles.sectionTitle),
-          const Gap(AppSpacing.xs),
+          Gap(AppSpacing.xs),
           Text(text, style: AppTextStyles.bodyMuted),
         ],
       ),
@@ -114,7 +118,7 @@ class SurfaceCard extends StatelessWidget {
       shadowColor: AppColors.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -128,15 +132,15 @@ class SurfaceCard extends StatelessWidget {
 /// Small rounded square with an icon inside.
 class IconTile extends StatelessWidget {
   final IconData icon;
-  final Color background;
-  final Color iconColor;
+  final Color? background; // default: lime
+  final Color? iconColor; // default: text color
   final double size;
 
   const IconTile({
     super.key,
     required this.icon,
-    this.background = AppColors.accentSoft,
-    this.iconColor = AppColors.text,
+    this.background,
+    this.iconColor,
     this.size = 44,
   });
 
@@ -146,10 +150,10 @@ class IconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: background,
+        color: background ?? AppColors.accentSoft,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       ),
-      child: Icon(icon, color: iconColor, size: size * 0.5),
+      child: Icon(icon, color: iconColor ?? AppColors.text, size: size * 0.5),
     );
   }
 }
@@ -165,7 +169,7 @@ class ResponsiveBody extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints:
-            const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
+            BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
         child: child,
       ),
     );
@@ -186,9 +190,9 @@ class BottomActionBar extends StatelessWidget {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints:
-              const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
+              BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.screenH,
+            padding: EdgeInsets.fromLTRB(AppSpacing.screenH,
                 AppSpacing.sm, AppSpacing.screenH, AppSpacing.lg),
             child: child,
           ),
@@ -218,7 +222,7 @@ class BrandLogo extends StatelessWidget {
       children: [
         Image.asset('assets/images/logo.png', height: iconHeight),
         if (showWordmark) ...[
-          const Gap.h(AppSpacing.sm),
+          Gap.h(AppSpacing.sm),
           Text.rich(
             TextSpan(children: [
               TextSpan(

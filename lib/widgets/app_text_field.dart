@@ -39,7 +39,7 @@ class AppTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: AppTextStyles.label),
-        const Gap(AppSpacing.sm - 2),
+        Gap(AppSpacing.sm - 2),
         TextFormField(
           controller: controller,
           validator: validator,

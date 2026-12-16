@@ -25,11 +25,11 @@ class PrimaryButton extends StatelessWidget {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.accent,
-          foregroundColor: AppColors.text,
+          foregroundColor: AppColors.onAccent,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          shape: const StadiumBorder(
-            side: BorderSide(color: AppColors.text, width: 1),
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          shape: StadiumBorder(
+            side: BorderSide(color: AppColors.onAccent, width: 1),
           ),
           textStyle: AppTextStyles.button,
         ),
@@ -44,16 +44,16 @@ class SecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
-  final Color foreground;
-  final Color borderColor;
+  final Color? foreground; // default: text color
+  final Color? borderColor;
 
   const SecondaryButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
-    this.foreground = AppColors.text,
-    this.borderColor = AppColors.text,
+    this.foreground,
+    this.borderColor,
   });
 
   @override
@@ -64,10 +64,10 @@ class SecondaryButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: foreground,
-          side: BorderSide(color: borderColor, width: 1.2),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          shape: const StadiumBorder(),
+          foregroundColor: foreground ?? AppColors.text,
+          side: BorderSide(color: borderColor ?? AppColors.text, width: 1.2),
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          shape: StadiumBorder(),
           textStyle: AppTextStyles.button,
         ),
         child: _ButtonContent(label: label, icon: icon),
@@ -88,7 +88,7 @@ class _ButtonContent extends StatelessWidget {
       children: [
         if (icon != null) ...[
           Icon(icon, size: 20),
-          const Gap.h(AppSpacing.sm),
+          Gap.h(AppSpacing.sm),
         ],
         Flexible(
           child: Text(label, overflow: TextOverflow.ellipsis, maxLines: 1),

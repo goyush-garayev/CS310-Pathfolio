@@ -3,11 +3,21 @@ import '../models/activity.dart';
 import '../models/city.dart';
 import '../models/trip.dart';
 import '../utils/app_colors.dart';
+import '../utils/currency.dart';
 import '../utils/app_spacing.dart';
+import '../l10n/strings.dart';
 import '../utils/app_text_styles.dart';
 
-String money(double v) =>
-    v == v.roundToDouble() ? '\$${v.toInt()}' : '\$${v.toStringAsFixed(1)}';
+/// Price in the currency chosen on the Account tab (prices are saved in USD).
+String money(double usd) => Currency.format(usd);
+
+/// Sunrise (morning), sun (afternoon) or moon (evening) for a "HH:MM" time.
+IconData _dayIcon(String time) {
+  final hour = int.tryParse(time.split(':').first) ?? 12;
+  if (hour < 12) return Icons.wb_twilight;
+  if (hour < 18) return Icons.wb_sunny_outlined;
+  return Icons.nightlight_outlined;
+}
 
 /// Card for one activity in the itinerary. Has a remove (X) button.
 class ActivityCard extends StatelessWidget {
@@ -32,13 +42,13 @@ class ActivityCard extends StatelessWidget {
       shadowColor: AppColors.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
               AppSpacing.lg, AppSpacing.md, AppSpacing.xs, AppSpacing.md),
           child: IntrinsicHeight(
             child: Row(
@@ -51,13 +61,18 @@ class ActivityCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(activity.time, style: AppTextStyles.h3),
-                      Text(activity.partOfDay, style: AppTextStyles.small),
+                      // Small icon instead of the word (hold to see it)
+                      Tooltip(
+                        message: activity.partOfDay,
+                        child: Icon(_dayIcon(activity.time),
+                            size: 16, color: AppColors.textMuted),
+                      ),
                     ],
                   ),
                 ),
                 Container(
                   width: 3,
-                  margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  margin: EdgeInsets.symmetric(horizontal: AppSpacing.md),
                   decoration: BoxDecoration(
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(2),
@@ -69,12 +84,12 @@ class ActivityCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(activity.name,
+                      Text(activity.displayName,
                           style: AppTextStyles.h3,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),
                       Text(
-                        '${activity.category} · ${activity.durationLabel}',
+                        '${activity.displayCategory} · ${activity.durationLabel}',
                         style: AppTextStyles.bodyMuted.copyWith(fontSize: 13),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -82,20 +97,20 @@ class ActivityCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                SizedBox(width: AppSpacing.sm),
                 Center(
                     child: Text(money(activity.cost),
                         style: AppTextStyles.price)),
                 if (onRemove != null)
                   IconButton(
-                    tooltip: 'Remove',
+                    tooltip: t('Remove'),
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close,
+                    icon: Icon(Icons.close,
                         size: 20, color: AppColors.textMuted),
                     onPressed: onRemove,
                   )
                 else
-                  const SizedBox(width: AppSpacing.md),
+                  SizedBox(width: AppSpacing.md),
               ],
             ),
           ),
@@ -123,13 +138,13 @@ class TripCard extends StatelessWidget {
       shadowColor: AppColors.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
               AppSpacing.lg, AppSpacing.lg, AppSpacing.xs, AppSpacing.lg),
           child: Row(
             children: [
@@ -140,21 +155,21 @@ class TripCard extends StatelessWidget {
                   color: AppColors.accentSoft,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 ),
-                child: const Icon(Icons.place_outlined,
+                child: Icon(Icons.place_outlined,
                     color: AppColors.text, size: 22),
               ),
-              const SizedBox(width: AppSpacing.md),
+              SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(trip.city,
+                    Text(trip.displayCity,
                         style: AppTextStyles.h3,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
-                      '${trip.dateRange} · ${trip.dayCount} days · ${trip.pace}',
+                      '${tDate(trip.dateRange)} · ${t('{n} days', {'n': trip.dayCount})} · ${t(trip.pace)}',
                       style: AppTextStyles.bodyMuted.copyWith(fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -166,12 +181,12 @@ class TripCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(money(trip.totalCost), style: AppTextStyles.price),
-                  const Text('est.', style: AppTextStyles.small),
+                  Text(t('est.'), style: AppTextStyles.small),
                 ],
               ),
               IconButton(
-                tooltip: 'Remove trip',
-                icon: const Icon(Icons.delete_outline,
+                tooltip: t('Remove trip'),
+                icon: Icon(Icons.delete_outline,
                     color: AppColors.textMuted),
                 onPressed: onRemove,
               ),
@@ -222,7 +237,7 @@ class CityCard extends StatelessWidget {
                     ? child
                     : ColoredBox(
                         color: fallback,
-                        child: const Center(
+                        child: Center(
                           child: SizedBox(
                             width: 20,
                             height: 20,
@@ -233,7 +248,7 @@ class CityCard extends StatelessWidget {
                       ),
               ),
               // Gradient so the white text is easy to read
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
@@ -242,12 +257,28 @@ class CityCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Positioned(
+              Positioned(
                 top: 14,
                 left: 14,
                 child: Icon(Icons.place_outlined,
                     color: AppColors.accentSoft, size: 24),
               ),
+              if (!city.available)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Container(
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Color(0xCC0A3F2C),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(t('Soon'),
+                        style: AppTextStyles.small
+                            .copyWith(color: AppColors.white, fontSize: 11)),
+                  ),
+                ),
               Positioned(
                 left: 14,
                 right: 14,
@@ -255,11 +286,11 @@ class CityCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(city.country,
+                    Text(t(city.country),
                         style: AppTextStyles.small
                             .copyWith(color: AppColors.accentSoft)),
                     Text(
-                      city.name,
+                      t(city.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.h3.copyWith(

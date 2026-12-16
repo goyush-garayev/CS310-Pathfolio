@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
+import '../l10n/strings.dart';
 import '../utils/app_text_styles.dart';
 
 /// Label + a row of equal options where one is selected (dark green).
@@ -25,9 +26,9 @@ class SegmentedSelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: AppTextStyles.label),
-        const Gap(AppSpacing.sm - 2),
+        Gap(AppSpacing.sm - 2),
         Container(
-          padding: const EdgeInsets.all(AppSpacing.xs),
+          padding: EdgeInsets.all(AppSpacing.xs),
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.border),
             borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
@@ -39,7 +40,7 @@ class SegmentedSelector extends StatelessWidget {
                   child: GestureDetector(
                     onTap: () => onChanged(o),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
+                      duration: Duration(milliseconds: 180),
                       height: 38,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
@@ -52,9 +53,9 @@ class SegmentedSelector extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: EdgeInsets.symmetric(horizontal: 4),
                           child: Text(
-                            o,
+                            t(o), // shown translated, value stays English
                             style: AppTextStyles.chip.copyWith(
                               color: o == value
                                   ? AppColors.white

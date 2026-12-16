@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
+import '../l10n/strings.dart';
 import '../utils/app_text_styles.dart';
 
 /// Rounded chip. Lime with a dark border when selected.
@@ -27,13 +28,13 @@ class PillChip extends StatelessWidget {
         ),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        customBorder: StadiumBorder(),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
+          padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.lg - 2, vertical: AppSpacing.sm),
           child: Text(
-            label,
+            t(label),
             style: AppTextStyles.chip.copyWith(
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
@@ -65,8 +66,8 @@ class ChipGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppTextStyles.sectionTitle),
-        const Gap(AppSpacing.sm),
+        Text(t(title), style: AppTextStyles.sectionTitle),
+        Gap(AppSpacing.sm),
         // Wrap moves chips to the next line, so it never overflows
         Wrap(
           spacing: AppSpacing.sm,

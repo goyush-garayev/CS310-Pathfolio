@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
+import '../l10n/strings.dart';
 import '../utils/app_text_styles.dart';
 
 class NavItem {
@@ -30,16 +31,16 @@ class PillNavBar extends StatelessWidget {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints:
-              const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
+              BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
           child: Container(
-            margin: const EdgeInsets.fromLTRB(
+            margin: EdgeInsets.fromLTRB(
                 AppSpacing.screenH, 0, AppSpacing.screenH, AppSpacing.md),
-            padding: const EdgeInsets.all(6),
+            padding: EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
               border: Border.all(color: AppColors.border),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
                     color: AppColors.shadow,
                     blurRadius: 16,
@@ -54,7 +55,7 @@ class PillNavBar extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onTap(i),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
+                        duration: Duration(milliseconds: 200),
                         height: 52,
                         decoration: BoxDecoration(
                           color: i == currentIndex
@@ -71,9 +72,9 @@ class PillNavBar extends StatelessWidget {
                                 color: i == currentIndex
                                     ? AppColors.text
                                     : AppColors.textMuted),
-                            const SizedBox(height: 2),
+                            SizedBox(height: 2),
                             Text(
-                              items[i].label,
+                              t(items[i].label),
                               style: AppTextStyles.small.copyWith(
                                 color: i == currentIndex
                                     ? AppColors.text
