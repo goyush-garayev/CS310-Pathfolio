@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/settings_store.dart';
+import '../../data/trip_store.dart';
+import '../../widgets/app_toast.dart';
 import '../../services/auth_service.dart';
 import '../../utils/currency.dart';
 import '../../utils/app_colors.dart';
@@ -45,6 +47,30 @@ class _AccountScreenState extends State<AccountScreen> {
       text += '\n${Currency.rateText(currency)}';
     }
     return text;
+  }
+
+  /// Asks first, then deletes all of the user's trips.
+  Future<void> _confirmDeleteAll() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Delete all trips?')),
+        content: Text(
+            t('All your saved trips will be deleted. This cannot be undone.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('Delete'),
+                  style: TextStyle(color: AppColors.error))),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await context.read<TripStore>().deleteAllTrips();
+    showToast(t('All trips deleted'));
   }
 
   Future<void> _confirmLogOut() async {
@@ -187,6 +213,12 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
             ),
             Gap(AppSpacing.xl),
+            SecondaryButton(
+              label: t('Delete all my trips'),
+              icon: Icons.delete_sweep_outlined,
+              onPressed: _confirmDeleteAll,
+            ),
+            Gap(AppSpacing.md),
             SecondaryButton(
               label: auth.isGuest ? t('Leave guest mode') : t('Log out'),
               icon: Icons.logout,
