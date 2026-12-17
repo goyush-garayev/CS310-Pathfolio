@@ -102,7 +102,7 @@ class HomeScreen extends StatelessWidget {
                             icon: Icons.near_me_outlined,
                             tileColor: AppColors.accent,
                             title:
-                                '${current.displayCity} · ${tDate(current.dateRange)}',
+                                '${current.displayTitle} · ${tDate(current.dateRange)}',
                             subtitle: t('Continue your itinerary'),
                             onTap: open,
                           ),

@@ -163,7 +163,7 @@ class TripCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(trip.displayCity,
+                    Text(trip.displayTitle,
                         style: AppTextStyles.h3,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
