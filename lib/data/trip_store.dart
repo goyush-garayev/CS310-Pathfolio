@@ -109,6 +109,14 @@ class TripStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Gives a trip a new name and saves it in Firestore.
+  Future<void> renameTrip(String tripId, String newTitle) async {
+    final trip = findTrip(tripId);
+    if (trip == null) return;
+    trip.title = newTitle.trim();
+    await _changed(tripId);
+  }
+
   // ---------------- Activities ----------------
   // These use ids, so they still work after Firestore sends fresh data.
 
