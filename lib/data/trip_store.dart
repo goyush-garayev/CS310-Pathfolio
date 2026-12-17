@@ -95,6 +95,20 @@ class TripStore extends ChangeNotifier {
     await _save(trip);
   }
 
+  /// Deletes ALL trips of the signed-in user in Firestore.
+  Future<void> deleteAllTrips() async {
+    final col = _col;
+    if (col == null) return;
+    final snapshot = await col.get();
+    final batch = _db.batch();
+    for (final doc in snapshot.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
+    _trips = [];
+    notifyListeners();
+  }
+
   // ---------------- Activities ----------------
   // These use ids, so they still work after Firestore sends fresh data.
 
