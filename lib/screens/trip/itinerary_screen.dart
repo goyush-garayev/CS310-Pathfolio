@@ -100,6 +100,33 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     if (mounted) setState(() => _regenerating = false);
   }
 
+  /// Dialog to give the trip a new name (saved in Firestore).
+  Future<void> _renameTrip(Trip trip) async {
+    final controller = TextEditingController(text: trip.displayTitle);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Rename trip')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(hintText: t('Trip name')),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(t('Save'))),
+        ],
+      ),
+    );
+    if (newName == null || newName.trim().isEmpty || !mounted) return;
+    await context.read<TripStore>().renameTrip(trip.id, newName);
+    showToast(t('Trip renamed'));
+  }
+
   void _onNavTap(int i) {
     Navigator.pushNamedAndRemoveUntil(context, AppRoutes.main, (_) => false,
         arguments: i);
@@ -168,7 +195,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(trip.displayCity,
+                            Text(trip.displayTitle,
                                 style: AppTextStyles.h1,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis),
@@ -178,6 +205,12 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      IconButton(
+                        tooltip: t('Rename trip'),
+                        icon: Icon(Icons.edit_outlined,
+                            color: AppColors.textMuted),
+                        onPressed: () => _renameTrip(trip),
                       ),
                       PillChip(label: t('Saved'), selected: true),
                     ],
