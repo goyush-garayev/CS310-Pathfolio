@@ -40,6 +40,34 @@ class SavedTripsScreen extends StatelessWidget {
           if (store.loading) {
             return Center(child: CircularProgressIndicator());
           }
+          // Loading failed: show a message and a Try again button
+          if (store.error != null && trips.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.cloud_off_outlined,
+                        size: 48, color: AppColors.error),
+                    Gap(AppSpacing.md),
+                    Text(t('Could not load trips.'),
+                        style: AppTextStyles.h3, textAlign: TextAlign.center),
+                    Gap(AppSpacing.xs),
+                    Text(t('Check your internet connection.'),
+                        style: AppTextStyles.bodyMuted,
+                        textAlign: TextAlign.center),
+                    Gap(AppSpacing.lg),
+                    SizedBox(
+                      width: 220,
+                      child: PrimaryButton(
+                          label: t('Try again'), onPressed: store.retry),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           return ResponsiveBody(
             child: ListView(
               padding: EdgeInsets.fromLTRB(
