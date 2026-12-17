@@ -117,6 +117,9 @@ class TripStore extends ChangeNotifier {
     await _changed(tripId);
   }
 
+  /// Loads the trips again (used by the "Try again" button).
+  void retry() => _onUser(FirebaseAuth.instance.currentUser);
+
   // ---------------- Activities ----------------
   // These use ids, so they still work after Firestore sends fresh data.
 
