@@ -70,6 +70,38 @@ class HomeScreen extends StatelessWidget {
                 // Search: shows the available cities when tapped
                 CitySearch(onPick: (city) => startPlan(city.fullName)),
                 Gap(AppSpacing.lg),
+                // Trips are loading: thin bar
+                if (store.loading)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: AppSpacing.md),
+                    child: LinearProgressIndicator(),
+                  ),
+                // Loading failed: message + Try again
+                if (store.error != null)
+                  Container(
+                    margin: EdgeInsets.only(bottom: AppSpacing.md),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: AppColors.error),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.cloud_off_outlined, color: AppColors.error),
+                        Gap.h(AppSpacing.sm),
+                        Expanded(
+                          child: Text(t('Could not load trips.'),
+                              style: AppTextStyles.body),
+                        ),
+                        TextButton(
+                          onPressed: store.retry,
+                          child: Text(t('Try again'),
+                              style: AppTextStyles.link),
+                        ),
+                      ],
+                    ),
+                  ),
                 // Plan card
                 SurfaceCard(
                   child: Column(
