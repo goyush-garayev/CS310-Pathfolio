@@ -60,6 +60,12 @@ class Trip {
   /// City name translations: {'ru': 'Стамбул'}
   final Map<String, String> cityI18n;
 
+  /// Name the user gave the trip (Rename). Empty = use the city name.
+  String title = '';
+
+  /// Name shown on screen: the user's name for the trip, or the city.
+  String get displayTitle => title.isNotEmpty ? title : displayCity;
+
   Trip({
     required this.id,
     required this.city,
@@ -100,6 +106,7 @@ class Trip {
         'createdAt': createdAt.millisecondsSinceEpoch,
         if (startDate != null) 'startDate': startDate!.millisecondsSinceEpoch,
         if (cityI18n.isNotEmpty) 'cityI18n': cityI18n,
+        'title': title,
       };
 
   factory Trip.fromMap(String id, Map<String, dynamic> m) => Trip(
@@ -126,5 +133,5 @@ class Trip {
           for (final e in ((m['cityI18n'] as Map?) ?? const {}).entries)
             e.key.toString(): e.value.toString(),
         },
-      );
+      )..title = (m['title'] ?? '').toString();
 }
