@@ -80,6 +80,14 @@ class SavedTripsScreen extends StatelessWidget {
                       : t('{n} trips saved to your account', {'n': trips.length}),
                 ),
                 Gap(AppSpacing.lg),
+                // A change could not be saved in Firestore
+                if (store.saveError != null)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Text(store.saveError!,
+                        style: AppTextStyles.body
+                            .copyWith(color: AppColors.error)),
+                  ),
                 if (trips.isEmpty)
                   Padding(
                     padding: EdgeInsets.symmetric(vertical: AppSpacing.xxxl),

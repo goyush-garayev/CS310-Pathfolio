@@ -338,6 +338,7 @@ const Map<String, String> _tr = {
   'Deleted on this phone. It will finish when you are online.': 'Bu telefonda silindi. İnternet gelince tamamlanacak.',
   'Could not delete your trips. Please try again.': 'Gezilerin silinemedi. Lütfen tekrar dene.',
   'Use at most 40 characters': 'En fazla 40 karakter kullan',
+  'Your last change could not be saved. Please try again.': 'Son değişikliğin kaydedilemedi. Lütfen tekrar dene.',
 };
 
 const Map<String, String> _ru = {
@@ -646,4 +647,5 @@ const Map<String, String> _ru = {
   'Deleted on this phone. It will finish when you are online.': 'Удалено на этом телефоне. Завершится, когда появится интернет.',
   'Could not delete your trips. Please try again.': 'Не удалось удалить поездки. Попробуйте ещё раз.',
   'Use at most 40 characters': 'Не больше 40 символов',
+  'Your last change could not be saved. Please try again.': 'Последнее изменение не сохранено. Попробуйте ещё раз.',
 };

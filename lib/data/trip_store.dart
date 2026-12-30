@@ -21,7 +21,8 @@ class TripStore extends ChangeNotifier {
   List<Trip> _trips = [];
   bool _loading = true;
   String? _uid;
-  String? error;
+  String? error; // loading failed
+  String? saveError; // the last change could not be saved
 
   TripStore() {
     // When the user logs in / out, load that user's trips
@@ -50,6 +51,7 @@ class TripStore extends ChangeNotifier {
     _trips = [];
     _uid = user?.uid;
     error = null;
+    saveError = null;
     if (user == null) {
       _loading = false;
       notifyListeners();
@@ -86,7 +88,11 @@ class TripStore extends ChangeNotifier {
   Future<void> removeTrip(Trip trip) async {
     _trips.removeWhere((t) => t.id == trip.id);
     notifyListeners();
-    await _col?.doc(trip.id).delete();
+    try {
+      await _col?.doc(trip.id).delete();
+    } catch (_) {
+      _saveFailed();
+    }
   }
 
   /// Used by "Undo" after removing.
@@ -220,10 +226,18 @@ class TripStore extends ChangeNotifier {
   Future<void> _save(Trip trip) async {
     try {
       await _col?.doc(trip.id).set(trip.toMap());
-    } catch (e) {
-      error = 'Could not save: $e';
-      notifyListeners();
+      if (saveError != null) {
+        saveError = null; // saving works again
+        notifyListeners();
+      }
+    } catch (_) {
+      _saveFailed();
     }
+  }
+
+  void _saveFailed() {
+    saveError = t('Your last change could not be saved. Please try again.');
+    notifyListeners();
   }
 
   @override

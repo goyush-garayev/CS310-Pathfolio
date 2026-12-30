@@ -4,7 +4,12 @@ import 'package:pathfolio/models/trip.dart';
 
 /// A TripStore without Firebase, only for widget tests.
 class FakeTripStore extends ChangeNotifier implements TripStore {
-  FakeTripStore({this.trips = const [], this.loading = false, this.error});
+  FakeTripStore({
+    this.trips = const [],
+    this.loading = false,
+    this.error,
+    this.saveError,
+  });
 
   @override
   final List<Trip> trips;
@@ -14,6 +19,9 @@ class FakeTripStore extends ChangeNotifier implements TripStore {
 
   @override
   String? error;
+
+  @override
+  String? saveError;
 
   int retryCount = 0;
 
