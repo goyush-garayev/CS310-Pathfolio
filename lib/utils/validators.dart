@@ -17,6 +17,14 @@ class Validators {
     return null;
   }
 
+  /// New name of a trip: not empty and not too long for the cards.
+  static String? tripName(String? v) {
+    final r = required(v, 'Trip name');
+    if (r != null) return r;
+    if (v!.trim().length > 40) return t('Use at most 40 characters');
+    return null;
+  }
+
   static String? email(String? v) {
     final r = required(v, t('Email'));
     if (r != null) return r;

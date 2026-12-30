@@ -17,6 +17,7 @@ import '../../widgets/pill_chip.dart';
 import '../../widgets/pill_nav_bar.dart';
 import '../../widgets/app_toast.dart';
 import '../../l10n/strings.dart';
+import '../../utils/validators.dart';
 import 'trip_args.dart';
 
 /// Day-by-day plan of a trip. Activities are Cards and can be removed.
@@ -103,27 +104,37 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   /// Dialog to give the trip a new name (saved in Firestore).
   Future<void> _renameTrip(Trip trip) async {
     final controller = TextEditingController(text: trip.displayTitle);
+    final formKey = GlobalKey<FormState>();
     final newName = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('Rename trip')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: t('Trip name')),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            validator: Validators.tripName,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            decoration: InputDecoration(hintText: t('Trip name')),
+          ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(t('Cancel'))),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, controller.text),
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                Navigator.pop(ctx, controller.text);
+              },
               child: Text(t('Save'))),
         ],
       ),
     );
     if (newName == null || newName.trim().isEmpty || !mounted) return;
-    await context.read<TripStore>().renameTrip(trip.id, newName);
+    // Don't wait for Firestore: without internet it answers much later
+    context.read<TripStore>().renameTrip(trip.id, newName);
     showToast(t('Trip renamed'));
   }
 
