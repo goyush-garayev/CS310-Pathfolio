@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import '../l10n/strings.dart';
 import '../models/activity.dart';
 import '../models/trip.dart';
 
@@ -96,17 +97,30 @@ class TripStore extends ChangeNotifier {
   }
 
   /// Deletes ALL trips of the signed-in user in Firestore.
-  Future<void> deleteAllTrips() async {
+  /// Returns null if it worked, or a message to show the user.
+  Future<String?> deleteAllTrips() async {
     final col = _col;
-    if (col == null) return;
-    final snapshot = await col.get();
-    final batch = _db.batch();
-    for (final doc in snapshot.docs) {
-      batch.delete(doc.reference);
+    if (col == null) return null;
+    var sent = false;
+    try {
+      final snapshot = await col.get().timeout(const Duration(seconds: 10));
+      final batch = _db.batch();
+      for (final doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      sent = true;
+      // Without internet Firestore waits, so we stop waiting after 10 seconds
+      await batch.commit().timeout(const Duration(seconds: 10));
+      _trips = [];
+      notifyListeners();
+      return null;
+    } catch (e) {
+      if (sent && e is TimeoutException) {
+        // Already deleted on the phone, Firestore sends it later
+        return t('Deleted on this phone. It will finish when you are online.');
+      }
+      return t('Could not delete your trips. Please try again.');
     }
-    await batch.commit();
-    _trips = [];
-    notifyListeners();
   }
 
   /// Gives a trip a new name and saves it in Firestore.

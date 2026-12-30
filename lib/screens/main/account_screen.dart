@@ -69,8 +69,8 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     );
     if (yes != true || !mounted) return;
-    await context.read<TripStore>().deleteAllTrips();
-    showToast(t('All trips deleted'));
+    final message = await context.read<TripStore>().deleteAllTrips();
+    showToast(message ?? t('All trips deleted'));
   }
 
   Future<void> _confirmLogOut() async {
