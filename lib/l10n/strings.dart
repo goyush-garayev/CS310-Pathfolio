@@ -334,6 +334,7 @@ const Map<String, String> _tr = {
   'Trip renamed': 'Gezinin adı değişti',
   'Could not load trips.': 'Geziler yüklenemedi.',
   'Check your internet connection.': 'İnternet bağlantını kontrol et.',
+  'This is taking too long. Check your internet and try again.': 'Bu çok uzun sürüyor. İnternetini kontrol edip tekrar dene.',
 };
 
 const Map<String, String> _ru = {
@@ -638,4 +639,5 @@ const Map<String, String> _ru = {
   'Trip renamed': 'Поездка переименована',
   'Could not load trips.': 'Не удалось загрузить поездки.',
   'Check your internet connection.': 'Проверьте подключение к интернету.',
+  'This is taking too long. Check your internet and try again.': 'Это занимает слишком много времени. Проверьте интернет и попробуйте ещё раз.',
 };

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_ai/firebase_ai.dart';
 import '../l10n/strings.dart';
@@ -245,8 +246,9 @@ Rules:
 
     for (final name in models) {
       try {
-        final res =
-            await _model(name, schema).generateContent([Content.text(prompt)]);
+        final res = await _model(name, schema)
+            .generateContent([Content.text(prompt)])
+            .timeout(const Duration(seconds: 60)); // never wait forever
         var text = (res.text ?? '').trim();
         // Just in case Gemini wraps the JSON in ``` marks
         if (text.startsWith('```')) {
@@ -276,6 +278,10 @@ Rules:
     // Short, simple messages instead of Google's long error text
     if (allOverLimit) {
       throw Exception(t('Daily AI limit reached. Please try again tomorrow.'));
+    }
+    if (lastError is TimeoutException) {
+      throw Exception(
+          t('This is taking too long. Check your internet and try again.'));
     }
     final msg = lastError.toString().toLowerCase();
     if (msg.contains('network') ||
