@@ -37,19 +37,26 @@ class SettingsStore extends ChangeNotifier with WidgetsBindingObserver {
     final saved = p.getString(_kRates);
     final savedAt = p.getInt(_kRatesAt);
     if (saved != null && savedAt != null) {
-      final m = (jsonDecode(saved) as Map)
-          .map((k, v) => MapEntry(k as String, (v as num).toDouble()));
-      Currency.setRates(m, DateTime.fromMillisecondsSinceEpoch(savedAt));
+      try {
+        final m = (jsonDecode(saved) as Map)
+            .map((k, v) => MapEntry(k as String, (v as num).toDouble()));
+        Currency.setRates(m, DateTime.fromMillisecondsSinceEpoch(savedAt));
+      } catch (_) {
+        // Broken saved rates: use the backup rates, don't stop the app
+      }
     }
 
+    // Missing or unknown saved values fall back to the default
     return SettingsStore._(
       p,
-      p.getString(_kCurrency) ?? 'USD',
+      Currency.codes.contains(p.getString(_kCurrency))
+          ? p.getString(_kCurrency)!
+          : 'USD',
       // old saved values (like Azərbaycan) fall back to English
       languages.contains(p.getString(_kLanguage))
           ? p.getString(_kLanguage)!
           : 'English',
-      p.getString(_kTheme) ?? 'Light',
+      themes.contains(p.getString(_kTheme)) ? p.getString(_kTheme)! : 'Light',
     );
   }
 
