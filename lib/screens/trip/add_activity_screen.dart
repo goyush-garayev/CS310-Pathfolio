@@ -47,6 +47,28 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
     super.dispose();
   }
 
+  /// Opens a clock to choose the time. Some phone keyboards have no ":" key,
+  /// so typing 14:30 was not possible there.
+  Future<void> _pickTime() async {
+    FocusScope.of(context).unfocus();
+    final old = _time.text.split(':');
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: old.length == 2
+          ? TimeOfDay(hour: int.parse(old[0]), minute: int.parse(old[1]))
+          : const TimeOfDay(hour: 12, minute: 0),
+      // Always 24 hours, like the rest of the app
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final h = picked.hour.toString().padLeft(2, '0');
+    final m = picked.minute.toString().padLeft(2, '0');
+    _time.text = '$h:$m';
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     // Shows the inline errors if something is wrong
@@ -160,8 +182,8 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
                         hint: '14:30',
                         controller: _time,
                         validator: Validators.time,
-                        keyboardType: TextInputType.datetime,
-                        textInputAction: TextInputAction.next,
+                        readOnly: true,
+                        onTap: _pickTime,
                       ),
                     ),
                     Gap.h(AppSpacing.md),

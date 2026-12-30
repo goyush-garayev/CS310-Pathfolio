@@ -36,7 +36,7 @@ class WeatherService {
           'https://geocoding-api.open-meteo.com/v1/search'
           '?name=${Uri.encodeComponent(trip.city)}&count=1&language=en'))
           .timeout(const Duration(seconds: 10));
-      if (geo.statusCode != 200) return WeatherCache.load(key);
+      if (geo.statusCode != 200) return await WeatherCache.load(key);
       final results = (jsonDecode(geo.body)['results'] as List?) ?? [];
       if (results.isEmpty) return [];
       final lat = results.first['latitude'];
@@ -52,7 +52,7 @@ class WeatherService {
           '&daily=temperature_2m_max,weather_code&timezone=auto'
           '&start_date=${_d(from)}&end_date=${_d(to)}'))
           .timeout(const Duration(seconds: 10));
-      if (res.statusCode != 200) return WeatherCache.load(key);
+      if (res.statusCode != 200) return await WeatherCache.load(key);
 
       final daily = jsonDecode(res.body)['daily'] as Map<String, dynamic>;
       final dates = (daily['time'] as List).cast<String>();
