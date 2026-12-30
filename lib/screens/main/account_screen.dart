@@ -95,7 +95,10 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     );
     if (yes != true || !mounted) return;
-    await context.read<AuthService>().logOut();
+    final auth = context.read<AuthService>();
+    // The next login starts on Explore, not on Account
+    await context.read<SettingsStore>().setLastTab(0);
+    await auth.logOut();
     if (!mounted) return;
     // Back to the Log in screen. All other screens are removed, so the
     // user can't go back to protected screens.

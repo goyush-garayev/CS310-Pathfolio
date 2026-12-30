@@ -14,6 +14,7 @@ class SettingsStore extends ChangeNotifier with WidgetsBindingObserver {
   static const _kTheme = 'theme';
   static const _kRates = 'rates';
   static const _kRatesAt = 'ratesAt';
+  static const _kLastTab = 'lastTab';
 
   static const themes = ['Light', 'Dark', 'System'];
   static const languages = ['English', 'Türkçe', 'Русский'];
@@ -113,6 +114,17 @@ class SettingsStore extends ChangeNotifier with WidgetsBindingObserver {
     theme = v;
     _apply();
     await _prefs.setString(_kTheme, v);
+  }
+
+  /// Last open tab: 0 Explore, 1 Trips, 2 Account.
+  /// A missing or wrong saved value opens Explore.
+  int get lastTab {
+    final v = _prefs.getInt(_kLastTab) ?? 0;
+    return v >= 0 && v <= 2 ? v : 0;
+  }
+
+  Future<void> setLastTab(int v) async {
+    await _prefs.setInt(_kLastTab, v);
   }
 
   /// Phone switched between light and dark (matters for "System").

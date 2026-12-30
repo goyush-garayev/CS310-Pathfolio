@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../data/settings_store.dart';
 import '../../widgets/pill_nav_bar.dart';
 import 'account_screen.dart';
 import 'home_screen.dart';
@@ -6,17 +8,29 @@ import 'saved_trips_screen.dart';
 
 /// Holds the 3 tabs (Explore, Trips, Account) with the pill nav bar.
 class MainShell extends StatefulWidget {
-  final int initialIndex;
-  const MainShell({super.key, this.initialIndex = 0});
+  /// Tab to open. null = the tab that was open last time.
+  final int? initialIndex;
+  const MainShell({super.key, this.initialIndex});
 
   @override
   State<MainShell> createState() => _MainShellState();
 }
 
 class _MainShellState extends State<MainShell> {
-  late int _index = widget.initialIndex;
+  late int _index;
 
-  void _goTo(int i) => setState(() => _index = i);
+  @override
+  void initState() {
+    super.initState();
+    final settings = context.read<SettingsStore>();
+    _index = widget.initialIndex ?? settings.lastTab;
+    settings.setLastTab(_index);
+  }
+
+  void _goTo(int i) {
+    setState(() => _index = i);
+    context.read<SettingsStore>().setLastTab(i); // remember it
+  }
 
   @override
   Widget build(BuildContext context) {
