@@ -66,8 +66,20 @@ service cloud.firestore {
 
 Both use the `http` package with status code checks and timeouts.
 
-## Saved on the phone (Shared Preferences)
-Theme (light / dark / system), currency, language, and the last exchange rates.
+## Saved on the phone and offline use
+
+| What | Where |
+|---|---|
+| Theme, language, currency, last open tab | Shared Preferences |
+| Last exchange rates and the time we got them | Shared Preferences |
+| Last weather of each trip | Shared Preferences, as JSON (`lib/data/weather_cache.dart`) |
+| Trips | Firestore's built-in offline copy |
+
+- Without internet, saved trips still open and a banner says the user is offline.
+- The app always asks for new weather first. The saved weather is shown only if the request fails.
+- When the connection is back, Firestore sends the changes and loads new data by itself.
+- Saved weather is deleted on log out. Trips are kept under each user's own ID.
+- Missing or broken saved values fall back to the defaults. Passwords are never saved by the app.
 
 ## Project structure
 ```
@@ -83,7 +95,34 @@ lib/
 ```
 
 ## Test
+
 ```bash
 flutter analyze
 flutter test
 ```
+
+The tests use mock data and a fake store, so they need no internet and no Firebase.
+
+| File | What it checks |
+|---|---|
+| `widget_test.dart` | Email and time validators, saving and loading a trip |
+| `saved_data_test.dart` | Saved weather and settings, also when they are missing or broken |
+| `sign_up_test.dart` | The error for a wrong email on Sign up |
+| `trip_name_test.dart` | Trip name validator, old trips without a title |
+| `saved_trips_test.dart` | Empty list, loading error and save error on Saved trips |
+
+## Release build
+
+```bash
+flutter build apk --release
+```
+
+The APK is in the GitHub Releases of this repository (tag `v1.0`). It is signed with the default debug key.
+
+## Known bugs and limits
+- Google login does not work on Android yet. Email and guest login work. Google login works on the web.
+- Apple login is not available.
+- Plans can be made only for Istanbul.
+- Gemini has a free daily limit. The app shows a message when it is reached.
+- Making a new plan needs internet.
+- There is no weather for trips more than about 2 weeks away.
