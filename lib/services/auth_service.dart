@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import '../data/weather_cache.dart';
 import '../l10n/strings.dart';
 import 'package:flutter/foundation.dart';
 
@@ -139,7 +140,10 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<void> logOut() => _auth.signOut();
+  Future<void> logOut() async {
+    await WeatherCache.clear(); // the next user must not get old data
+    await _auth.signOut();
+  }
 
   /// Turns Firebase error codes into simple messages.
   String _message(FirebaseAuthException e) {

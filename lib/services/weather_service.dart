@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../data/weather_cache.dart';
 import '../models/trip.dart';
 
 /// Real weather from Open-Meteo (free, no API key).
@@ -12,6 +13,7 @@ class WeatherService {
   final Map<String, List<DayWeather>> _cache = {};
 
   /// Weather for each day of the trip. Empty list if not available.
+  /// Without internet, the last weather saved on the phone is used.
   Future<List<DayWeather>> forTrip(Trip trip) async {
     final start = trip.startDate;
     if (start == null || trip.days.isEmpty) return [];
@@ -34,7 +36,7 @@ class WeatherService {
           'https://geocoding-api.open-meteo.com/v1/search'
           '?name=${Uri.encodeComponent(trip.city)}&count=1&language=en'))
           .timeout(const Duration(seconds: 10));
-      if (geo.statusCode != 200) return [];
+      if (geo.statusCode != 200) return WeatherCache.load(key);
       final results = (jsonDecode(geo.body)['results'] as List?) ?? [];
       if (results.isEmpty) return [];
       final lat = results.first['latitude'];
@@ -50,7 +52,7 @@ class WeatherService {
           '&daily=temperature_2m_max,weather_code&timezone=auto'
           '&start_date=${_d(from)}&end_date=${_d(to)}'))
           .timeout(const Duration(seconds: 10));
-      if (res.statusCode != 200) return [];
+      if (res.statusCode != 200) return WeatherCache.load(key);
 
       final daily = jsonDecode(res.body)['daily'] as Map<String, dynamic>;
       final dates = (daily['time'] as List).cast<String>();
@@ -67,9 +69,10 @@ class WeatherService {
         ));
       }
       _cache[key] = out;
+      await WeatherCache.save(key, out);
       return out;
     } catch (_) {
-      return []; // no internet / too slow -> just hide the weather
+      return WeatherCache.load(key); // no internet / too slow
     }
   }
 
